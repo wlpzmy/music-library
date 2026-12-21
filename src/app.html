@@ -1388,27 +1388,31 @@ async function downloadTrack(track, btn) {
     });
     if (!tasks.length) throw new Error('没有可用的音源接口（可能都被自检屏蔽了）');
     const results = [];
-    // probe 返回未测完的档位下标（超时放弃时），供补测轮继续；测完/拿到结果返回 -1
-    async function probe(task, startIdx, totalMs, perTierMs, rangeMs) {
-      const qualitys = [...task.qualitys].sort((a, b) => qRank(a) - qRank(b));
+    // probe 按给定档位从高到低试，返回「因超时没测出结果」的档位供补测：
+    // 包括高档超时后降到低档成功时被跳过的高档（旧逻辑会漏掉这种好版本），
+    // 以及总时限耗尽时还没轮到的档位；明确失败（非超时）的档位不补测。
+    async function probe(task, tiers, totalMs, perTierMs, rangeMs) {
+      const retryTiers = [];
       const deadline = Date.now() + totalMs;
-      for (let i = startIdx; i < qualitys.length; i++) {
+      for (let i = 0; i < tiers.length; i++) {
         const remain = deadline - Date.now();
-        if (remain <= 2000) return i;
+        if (remain <= 2000) { retryTiers.push(...tiers.slice(i)); break; }
         try {
-          const url = await task.sb.request('musicUrl', task.platform, { type: qualitys[i], musicInfo: task.cand.raw }, Math.min(perTierMs, remain));
+          const url = await task.sb.request('musicUrl', task.platform, { type: tiers[i], musicInfo: task.cand.raw }, Math.min(perTierMs, remain));
           if (typeof url !== 'string' || !/^https?:\/\//.test(url)) continue;
           const check = await rangeCheck(url, rangeMs);
           if (check.ok) {
             results.push({
-              url, quality: qualitys[i], size: check.size || 0, contentType: check.contentType, ms: check.ms,
+              url, quality: tiers[i], size: check.size || 0, contentType: check.contentType, ms: check.ms,
               platform: task.platform, scriptName: task.record.name, cand: task.cand,
             });
-            return -1; // 该接口已拿到它能给的最高档
+            return retryTiers; // 已拿到该接口能给的最高档，只剩超时跳过的高档待补测
           }
-        } catch {}
+        } catch (e) {
+          if (e && (e.name === 'AbortError' || /超时/.test(e.message || ''))) retryTiers.push(tiers[i]);
+        }
       }
-      return -1;
+      return retryTiers;
     }
     async function runRound(roundTasks, label, totalMs, perTierMs, rangeMs) {
       let next = 0, done = 0;
@@ -1421,8 +1425,8 @@ async function downloadTrack(track, btn) {
         await Promise.all(Array.from({ length: Math.min(12, roundTasks.length) }, async () => {
           while (next < roundTasks.length) {
             const item = roundTasks[next++];
-            const leftAt = await probe(item.task, item.startIdx, totalMs, perTierMs, rangeMs);
-            if (leftAt >= 0) unfinished.push({ task: item.task, startIdx: leftAt });
+            const retryTiers = await probe(item.task, item.tiers, totalMs, perTierMs, rangeMs);
+            if (retryTiers.length) unfinished.push({ task: item.task, tiers: retryTiers });
             done++;
           }
         }));
@@ -1430,12 +1434,19 @@ async function downloadTrack(track, btn) {
       return unfinished;
     }
     // 第一轮快速检测：每接口 30s 封顶，避免慢接口拖住进度
-    const unfinished = await runRound(tasks.map((task) => ({ task, startIdx: 0 })), '检测', 30000, 15000, 8000);
-    // 兜底补测：还没拿到无损以上结果时，超时未测完的接口给足时间再测，不错过好版本
+    const unfinished = await runRound(
+      tasks.map((task) => ({ task, tiers: [...task.qualitys].sort((a, b) => qRank(a) - qRank(b)) })),
+      '检测', 30000, 15000, 8000);
+    // 兜底补测：只补测「可能比当前最佳更高一档」的超时档位，给足时间再测；
+    // 已拿到无损但某慢接口的 Hi-Res/母带档超时被跳过时也会补，不错过好版本；
+    // 没有更高档位可期待时不补测，不拖时间（同档只比大小的差异不补测）。
     const bestRankSoFar = results.length ? Math.min(...results.map((r) => qRank(r.quality))) : 99;
-    if (unfinished.length && bestRankSoFar > qRank('flac')) {
-      toast('还没测到无损，慢接口补测一轮…', 5000);
-      await runRound(unfinished, '补测', 45000, 20000, 15000);
+    const recheck = unfinished
+      .map((item) => ({ task: item.task, tiers: item.tiers.filter((q) => qRank(q) < bestRankSoFar) }))
+      .filter((item) => item.tiers.length);
+    if (recheck.length) {
+      toast(bestRankSoFar > qRank('flac') ? '还没测到无损，慢接口补测一轮…' : '有慢接口可能藏更高音质，补测一轮…', 5000);
+      await runRound(recheck, '补测', 45000, 20000, 15000);
     }
     if (!results.length) throw new Error('全平台全接口都没解出可下载的直链');
     results.sort((a, b) => qRank(a.quality) - qRank(b.quality) || b.size - a.size || a.ms - b.ms);

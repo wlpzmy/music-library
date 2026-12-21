@@ -7,6 +7,7 @@ const APP_HTML = __APP_HTML__;
 const SW_JS = __SW_JS__;
 const MANIFEST = __MANIFEST__;
 const ICON_SVG = __ICON_SVG__;
+const AGGREGATE_ENGINE = __AGGREGATE_ENGINE__;
 
 const COOKIE_NAME = 'music_session';
 const SESSION_TTL = 30 * 24 * 3600; // 30 天
@@ -284,6 +285,9 @@ export default {
       if (path === '/api/me') return json({ ok: true });
       if (path === '/api/logout' && req.method === 'POST') {
         return json({ ok: true }, 200, { 'Set-Cookie': `${COOKIE_NAME}=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0` });
+      }
+      if (path === '/api/lx-aggregate-engine.js' && req.method === 'GET') {
+        return new Response(AGGREGATE_ENGINE, { headers: { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' } });
       }
       if (path === '/api/proxy' && req.method === 'POST') return handleProxy(req);
       if (path === '/api/stream-token' && req.method === 'POST') return handleStreamToken(req, env);

@@ -99,11 +99,17 @@ def main():
         app_html = f.read()
     with open(os.path.join(SRC, "worker.js"), encoding="utf-8") as f:
         worker = f.read()
+    engine_path = os.path.join(os.path.dirname(SRC), "lx-aggregate-engine.js")
+    if not os.path.exists(engine_path):
+        engine_path = os.path.join(SRC, "lx-aggregate-engine.js")
+    with open(engine_path, encoding="utf-8") as f:
+        aggregate_engine = f.read()
     worker = (worker
               .replace("__APP_HTML__", json.dumps(app_html, ensure_ascii=False))
               .replace("__SW_JS__", json.dumps(SW_JS, ensure_ascii=False))
               .replace("__MANIFEST__", json.dumps(MANIFEST, ensure_ascii=False))
-              .replace("__ICON_SVG__", json.dumps(ICON_SVG, ensure_ascii=False)))
+              .replace("__ICON_SVG__", json.dumps(ICON_SVG, ensure_ascii=False))
+              .replace("__AGGREGATE_ENGINE__", json.dumps(aggregate_engine, ensure_ascii=False)))
     assert "__APP_HTML__" not in worker and "__SW_JS__" not in worker
 
     metadata = {

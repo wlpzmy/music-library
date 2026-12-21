@@ -138,10 +138,11 @@ th{color:var(--muted);font-weight:500}
   <section id="view-scripts" style="display:none">
     <div class="card">
       <h3>导入音源脚本</h3>
-      <p class="muted">空壳设计：本站不内置任何音源。脚本只保存在你这台设备的浏览器里，永不上传服务器、不进备份。脚本在隔离沙箱中运行，网络请求经本站代理转发。</p>
+      <p class="muted">空壳设计：本站不内置任何音源。脚本只保存在你这台设备的浏览器里，永不上传服务器、不进备份。脚本在隔离沙箱中运行，网络请求经本站代理转发。「导出洛雪聚合脚本」把已启用的音源打包成一个洛雪 .js 脚本（内嵌跨平台匹配+全接口并发挑最高音质逻辑），导入洛雪软件即可用同一套挑音源逻辑，生成过程全在本地。</p>
       <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
         <button id="importFileBtn" class="primary">选择 .js 文件导入</button>
         <button id="importPasteBtn">粘贴代码导入</button>
+        <button id="exportAggregateBtn">导出洛雪聚合脚本</button>
         <input type="file" id="scriptFile" accept=".js,text/javascript" multiple style="display:none">
       </div>
     </div>
@@ -2212,6 +2213,34 @@ function renderSelftest(report) {
     </div>`;
   }).join('');
 }
+
+/* ================= 导出洛雪聚合脚本 =================
+   把已启用音源脚本嵌入聚合引擎模板，生成一个洛雪 .js：
+   跨平台匹配同一首歌 + 全接口并发挑最高音质（同档文件大者胜）+ 定向补测。
+   生成全在浏览器本地，脚本不上传服务器。 */
+$('#exportAggregateBtn').onclick = async () => {
+  const scripts = (await repo.list('scripts')).filter((s) => s.enabled).sort((a, b) => (a.order || 0) - (b.order || 0));
+  if (!scripts.length) return toast('还没有启用的音源脚本，先导入并启用', 4500);
+  try {
+    const resp = await fetch('/api/lx-aggregate-engine.js');
+    if (!resp.ok) throw new Error('引擎模板获取失败 ' + resp.status);
+    const engine = await resp.text();
+    const payload = JSON.stringify(scripts.map((s) => ({ name: s.name, code: s.code })));
+    if (!engine.includes('/*__SUB_SCRIPTS__*/ []')) throw new Error('引擎模板占位符缺失');
+    const out = engine.replace('/*__SUB_SCRIPTS__*/ []', payload);
+    const blobUrl = URL.createObjectURL(new Blob([out], { type: 'text/javascript;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = 'music-library-aggregate.js';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+    toast(`已导出聚合脚本（${scripts.length} 个音源），导入洛雪软件即可`, 6000);
+  } catch (e) {
+    toast('导出失败：' + e.message, 6000);
+  }
+};
 
 /* ================= 备份导出/导入（不含脚本） ================= */
 $('#exportBtn').onclick = async () => {

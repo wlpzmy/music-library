@@ -343,7 +343,7 @@ const trackKey = (t) => t.sourceType + '|' + t.platform + '|' + t.songmid;
 /* ================= 代理请求 ================= */
 async function proxyFetch(url, options = {}) {
   const resp = await fetch('/api/proxy', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: options.signal,
     body: JSON.stringify({ url, method: options.method || 'GET', headers: options.headers || {}, body: options.body, bodyEncoding: options.bodyEncoding }),
   });
   if (resp.status === 401) { showLogin(); throw new Error('未登录'); }
@@ -1391,9 +1391,12 @@ async function downloadTrack(track, btn) {
     let next = 0, done = 0;
     async function probe(task) {
       const qualitys = [...task.qualitys].sort((a, b) => qRank(a) - qRank(b));
+      const deadline = Date.now() + 30000; // 每接口总时限，慢接口不无限逐档拖
       for (const quality of qualitys) {
+        const remain = deadline - Date.now();
+        if (remain <= 2000) break;
         try {
-          const url = await task.sb.request('musicUrl', task.platform, { type: quality, musicInfo: task.cand.raw }, 30000);
+          const url = await task.sb.request('musicUrl', task.platform, { type: quality, musicInfo: task.cand.raw }, Math.min(15000, remain));
           if (typeof url !== 'string' || !/^https?:\/\//.test(url)) continue;
           const check = await rangeCheck(url);
           if (check.ok) {
@@ -1411,10 +1414,15 @@ async function downloadTrack(track, btn) {
         const task = tasks[next++];
         await probe(task);
         done++;
-        if (btn) btn.textContent = `检测 ${done}/${tasks.length}`;
       }
     }
-    await Promise.all(Array.from({ length: Math.min(8, tasks.length) }, () => worker()));
+    const probeStart = Date.now();
+    const heartbeat = setInterval(() => {
+      if (btn) btn.textContent = `检测 ${done}/${tasks.length} · ${Math.floor((Date.now() - probeStart) / 1000)}s`;
+    }, 500);
+    try {
+      await Promise.all(Array.from({ length: Math.min(12, tasks.length) }, () => worker()));
+    } finally { clearInterval(heartbeat); }
     if (!results.length) throw new Error('全平台全接口都没解出可下载的直链');
     results.sort((a, b) => qRank(a.quality) - qRank(b.quality) || b.size - a.size || a.ms - b.ms);
     const best = results[0];
@@ -1992,9 +2000,14 @@ function getTestTrack(platform) {
   }
   return TEST_SONG_CACHE[platform];
 }
-async function rangeCheck(url) {
+async function rangeCheck(url, timeoutMs = 8000) {
   const t0 = performance.now();
-  const resp = await proxyFetch(url, { headers: { Range: 'bytes=0-1023' } });
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  let resp;
+  try {
+    resp = await proxyFetch(url, { headers: { Range: 'bytes=0-1023' }, signal: ctrl.signal });
+  } finally { clearTimeout(timer); }
   const buf = new Uint8Array(await resp.arrayBuffer());
   const ms = Math.round(performance.now() - t0);
   const ct = resp.headers.get('content-type') || '';

@@ -1087,6 +1087,282 @@ function downloadExt(best) {
   if (m) return m[1].toLowerCase();
   return ['128k', '192k', '320k'].includes(best.quality) ? 'mp3' : 'flac';
 }
+
+/* ================= 下载写标签：歌名/歌手/专辑/封面/歌词 =================
+   MP3→ID3v2.3，FLAC→Vorbis Comment+PICTURE，M4A→iTunes ilst，WAV→id3 块。
+   写失败不丢文件：调用方退回未打标签的原文件下载。 */
+function concatBytes(parts) {
+  const total = parts.reduce((n, p) => n + p.length, 0);
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const p of parts) { out.set(p, off); off += p.length; }
+  return out;
+}
+const utf8Bytes = (s) => new TextEncoder().encode(String(s || ''));
+function utf16leBomBytes(s) {
+  const str = String(s || '');
+  const out = new Uint8Array(2 + str.length * 2 + 2);
+  out[0] = 0xFF; out[1] = 0xFE;
+  for (let i = 0; i < str.length; i++) {
+    const c = str.charCodeAt(i);
+    out[2 + i * 2] = c & 0xFF; out[3 + i * 2] = c >> 8;
+  }
+  return out; // 末尾 0000 终止符已含
+}
+function u32be(n) { return new Uint8Array([(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]); }
+function u32le(n) { return new Uint8Array([n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255]); }
+function readU32be(b, o) { return ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0; }
+function asciiBytes(s) { return Uint8Array.from(String(s), (c) => c.charCodeAt(0) & 255); }
+
+function buildId3v23(meta) {
+  const frames = [];
+  const textFrame = (id, value) => {
+    if (!value) return;
+    const body = concatBytes([new Uint8Array([1]), utf16leBomBytes(value)]);
+    frames.push(concatBytes([asciiBytes(id), u32be(body.length), new Uint8Array([0, 0]), body]));
+  };
+  textFrame('TIT2', meta.title);
+  textFrame('TPE1', meta.artist);
+  textFrame('TALB', meta.album);
+  textFrame('TPE2', meta.albumArtist || meta.artist);
+  if (meta.comment) {
+    const body = concatBytes([new Uint8Array([1]), asciiBytes('chi'), utf16leBomBytes(''), utf16leBomBytes(meta.comment)]);
+    frames.push(concatBytes([asciiBytes('COMM'), u32be(body.length), new Uint8Array([0, 0]), body]));
+  }
+  if (meta.lyrics) {
+    const body = concatBytes([new Uint8Array([1]), asciiBytes('chi'), utf16leBomBytes(''), utf16leBomBytes(meta.lyrics)]);
+    frames.push(concatBytes([asciiBytes('USLT'), u32be(body.length), new Uint8Array([0, 0]), body]));
+  }
+  if (meta.cover && meta.cover.bytes && meta.cover.bytes.length) {
+    const body = concatBytes([
+      new Uint8Array([0]), asciiBytes(meta.cover.mime || 'image/jpeg'), new Uint8Array([0, 3, 0]),
+      meta.cover.bytes,
+    ]);
+    frames.push(concatBytes([asciiBytes('APIC'), u32be(body.length), new Uint8Array([0, 0]), body]));
+  }
+  const bodyAll = concatBytes(frames);
+  const size = bodyAll.length;
+  const header = new Uint8Array([
+    0x49, 0x44, 0x33, 3, 0, 0,
+    (size >> 21) & 0x7F, (size >> 14) & 0x7F, (size >> 7) & 0x7F, size & 0x7F,
+  ]);
+  return concatBytes([header, bodyAll]);
+}
+function stripId3(bytes) {
+  let start = 0;
+  if (bytes.length > 10 && bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33) {
+    const size = ((bytes[6] & 0x7F) << 21) | ((bytes[7] & 0x7F) << 14) | ((bytes[8] & 0x7F) << 7) | (bytes[9] & 0x7F);
+    start = 10 + size + ((bytes[5] & 0x10) ? 10 : 0);
+  }
+  let end = bytes.length;
+  if (end - start > 128 && bytes[end - 128] === 0x54 && bytes[end - 127] === 0x41 && bytes[end - 126] === 0x47) end -= 128; // ID3v1
+  return bytes.slice(start, end);
+}
+function tagMp3(bytes, meta) {
+  return concatBytes([buildId3v23(meta), stripId3(bytes)]);
+}
+
+function coverDimensions(cover) {
+  const b = cover.bytes;
+  if (b.length > 24 && b[0] === 0x89 && b[1] === 0x50) { // PNG
+    return { width: readU32be(b, 16), height: readU32be(b, 20), depth: 32 };
+  }
+  if (b.length > 4 && b[0] === 0xFF && b[1] === 0xD8) { // JPEG 找 SOF
+    let o = 2;
+    while (o + 9 < b.length) {
+      if (b[o] !== 0xFF) break;
+      const marker = b[o + 1];
+      const len = (b[o + 2] << 8) | b[o + 3];
+      if (marker >= 0xC0 && marker <= 0xCF && marker !== 0xC4 && marker !== 0xC8 && marker !== 0xCC) {
+        return { height: (b[o + 5] << 8) | b[o + 6], width: (b[o + 7] << 8) | b[o + 8], depth: 24 };
+      }
+      o += 2 + len;
+    }
+  }
+  return { width: 0, height: 0, depth: 0 };
+}
+function flacBlock(type, body, isLast) {
+  return concatBytes([
+    new Uint8Array([(isLast ? 0x80 : 0) | type, (body.length >> 16) & 255, (body.length >> 8) & 255, body.length & 255]),
+    body,
+  ]);
+}
+function tagFlac(bytes, meta) {
+  if (!(bytes[0] === 0x66 && bytes[1] === 0x4C && bytes[2] === 0x61 && bytes[3] === 0x43)) throw new Error('不是 FLAC');
+  const blocks = [];
+  let o = 4;
+  while (o + 4 <= bytes.length) {
+    const isLast = !!(bytes[o] & 0x80);
+    const type = bytes[o] & 0x7F;
+    const len = (bytes[o + 1] << 16) | (bytes[o + 2] << 8) | bytes[o + 3];
+    blocks.push({ type, body: bytes.slice(o + 4, o + 4 + len) });
+    o += 4 + len;
+    if (isLast) break;
+  }
+  const audio = bytes.slice(o);
+  const kept = blocks.filter((b) => b.type !== 4 && b.type !== 6); // 去掉旧注释与旧封面
+  const fields = [];
+  const add = (k, v) => { if (v) fields.push(k + '=' + v); };
+  add('TITLE', meta.title); add('ARTIST', meta.artist); add('ALBUM', meta.album);
+  add('ALBUMARTIST', meta.albumArtist || meta.artist);
+  add('LYRICS', meta.lyrics); add('UNSYNCEDLYRICS', meta.lyrics);
+  add('COMMENT', meta.comment); add('DESCRIPTION', meta.comment);
+  const vendor = utf8Bytes('Music Library');
+  const commentBody = concatBytes([
+    u32le(vendor.length), vendor, u32le(fields.length),
+    ...fields.map((f) => { const b = utf8Bytes(f); return concatBytes([u32le(b.length), b]); }),
+  ]);
+  const newBlocks = [kept[0], { type: 4, body: commentBody }];
+  if (meta.cover && meta.cover.bytes && meta.cover.bytes.length) {
+    const dim = coverDimensions(meta.cover);
+    const mime = asciiBytes(meta.cover.mime || 'image/jpeg');
+    const picBody = concatBytes([
+      u32be(3), u32be(mime.length), mime, u32be(0),
+      u32be(dim.width), u32be(dim.height), u32be(dim.depth), u32be(0),
+      u32be(meta.cover.bytes.length), meta.cover.bytes,
+    ]);
+    newBlocks.push({ type: 6, body: picBody });
+  }
+  newBlocks.push(...kept.slice(1));
+  const head = concatBytes([
+    asciiBytes('fLaC'),
+    ...newBlocks.map((b, i) => flacBlock(b.type, b.body, i === newBlocks.length - 1)),
+  ]);
+  return concatBytes([head, audio]);
+}
+
+function parseAtoms(bytes, start, end) {
+  const atoms = [];
+  let o = start;
+  while (o + 8 <= end) {
+    let size = readU32be(bytes, o);
+    const type = bytes.slice(o + 4, o + 8);
+    let header = 8;
+    if (size === 1) { size = Number(BigInt(readU32be(bytes, o + 8)) * 4294967296n + BigInt(readU32be(bytes, o + 12))); header = 16; }
+    else if (size === 0) size = end - o;
+    if (size < header || o + size > end) break;
+    atoms.push({ type, typeStr: String.fromCharCode(...type), start: o, size, header, body: bytes.slice(o + header, o + size) });
+    o += size;
+  }
+  return atoms;
+}
+function buildAtom(typeBytes, body) {
+  return concatBytes([u32be(8 + body.length), typeBytes, body]);
+}
+function ilstItem(typeBytes, dataType, payload) {
+  const data = buildAtom(asciiBytes('data'), concatBytes([u32be(dataType), u32be(0), payload]));
+  return buildAtom(typeBytes, data);
+}
+function tagM4a(bytes, meta) {
+  const top = parseAtoms(bytes, 0, bytes.length);
+  const moov = top.find((a) => a.typeStr === 'moov');
+  if (!moov) throw new Error('M4A 无 moov');
+  const copy = new Uint8Array(bytes); // 副本，后面可能改 stco 偏移
+  const moovChildren = parseAtoms(copy, moov.start + moov.header, moov.start + moov.size)
+    .filter((a) => a.typeStr !== 'udta')
+    .map((a) => copy.slice(a.start, a.start + a.size));
+  const items = [];
+  const textItem = (typeBytes, v) => { if (v) items.push(ilstItem(typeBytes, 1, utf8Bytes(v))); };
+  textItem(new Uint8Array([0xA9, 0x6E, 0x61, 0x6D]), meta.title);   // ©nam
+  textItem(new Uint8Array([0xA9, 0x41, 0x52, 0x54]), meta.artist);  // ©ART
+  textItem(asciiBytes('aART'), meta.albumArtist || meta.artist);
+  textItem(new Uint8Array([0xA9, 0x61, 0x6C, 0x62]), meta.album);   // ©alb
+  textItem(new Uint8Array([0xA9, 0x6C, 0x79, 0x72]), meta.lyrics);  // ©lyr
+  textItem(new Uint8Array([0xA9, 0x63, 0x6D, 0x74]), meta.comment); // ©cmt
+  if (meta.cover && meta.cover.bytes && meta.cover.bytes.length) {
+    items.push(ilstItem(asciiBytes('covr'), meta.cover.mime === 'image/png' ? 14 : 13, meta.cover.bytes));
+  }
+  const hdlr = buildAtom(asciiBytes('hdlr'), concatBytes([
+    u32be(0), u32be(0), asciiBytes('mdir'), u32be(0), u32be(0), u32be(0), new Uint8Array([0]),
+  ]));
+  const metaAtom = buildAtom(asciiBytes('meta'), concatBytes([u32be(0), hdlr, buildAtom(asciiBytes('ilst'), concatBytes(items))]));
+  const udta = buildAtom(asciiBytes('udta'), metaAtom);
+  const newMoov = buildAtom(asciiBytes('moov'), concatBytes([...moovChildren, udta]));
+  const delta = newMoov.length - moov.size;
+  const mdat = top.find((a) => a.typeStr === 'mdat');
+  if (delta !== 0 && mdat && moov.start < mdat.start) {
+    // moov 在 mdat 前且大小变化：修正 moov 内 stco/co64 绝对偏移
+    const fixOffsets = (start, end) => {
+      for (const a of parseAtoms(newMoov, start, end)) {
+        if (a.typeStr === 'stco' || a.typeStr === 'co64') {
+          const view = new DataView(newMoov.buffer, newMoov.byteOffset);
+          const count = readU32be(newMoov, a.start + a.header + 4);
+          let p = a.start + a.header + 8;
+          for (let i = 0; i < count; i++) {
+            if (a.typeStr === 'stco') { view.setUint32(p, readU32be(newMoov, p) + delta); p += 4; }
+            else { view.setBigUint64(p, view.getBigUint64(p) + BigInt(delta)); p += 8; }
+          }
+        } else if (['trak', 'mdia', 'minf', 'stbl', 'edts', 'dinf'].includes(a.typeStr)) {
+          fixOffsets(a.start + a.header, a.start + a.size);
+        }
+      }
+    };
+    fixOffsets(8, newMoov.length);
+  }
+  return concatBytes([copy.slice(0, moov.start), newMoov, copy.slice(moov.start + moov.size)]);
+}
+
+function tagWav(bytes, meta) {
+  if (!(bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46)) throw new Error('不是 WAV');
+  const chunks = [];
+  let o = 12;
+  while (o + 8 <= bytes.length) {
+    const id = String.fromCharCode(bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]);
+    const size = bytes[o + 4] | (bytes[o + 5] << 8) | (bytes[o + 6] << 16) | (bytes[o + 7] << 24);
+    const total = 8 + size + (size % 2);
+    if (id !== 'id3 ' && id !== 'ID3 ') chunks.push({ id, raw: bytes.slice(o, Math.min(o + total, bytes.length)) });
+    o += total;
+    if (id === 'data') break;
+  }
+  const rest = bytes.slice(o);
+  const id3 = buildId3v23(meta);
+  const id3Chunk = concatBytes([asciiBytes('id3 '), u32le(id3.length), id3, id3.length % 2 ? new Uint8Array([0]) : new Uint8Array(0)]);
+  const dataIdx = chunks.findIndex((c) => c.id === 'data');
+  const ordered = dataIdx >= 0
+    ? [...chunks.slice(0, dataIdx), { id: 'id3 ', raw: id3Chunk }, ...chunks.slice(dataIdx)]
+    : [...chunks, { id: 'id3 ', raw: id3Chunk }];
+  const body = concatBytes([asciiBytes('WAVE'), ...ordered.map((c) => c.raw), rest]);
+  return concatBytes([asciiBytes('RIFF'), u32le(body.length), body]);
+}
+
+function tagAudioBytes(bytes, ext, meta) {
+  const head4 = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
+  if (head4 === 'fLaC') return { bytes: tagFlac(bytes, meta), tagged: true, format: 'FLAC' };
+  if (bytes.length > 8 && String.fromCharCode(bytes[4], bytes[5], bytes[6], bytes[7]) === 'ftyp') {
+    return { bytes: tagM4a(bytes, meta), tagged: true, format: 'M4A' };
+  }
+  if (head4 === 'RIFF') return { bytes: tagWav(bytes, meta), tagged: true, format: 'WAV' };
+  if (head4 === 'OggS') return { bytes, tagged: false, format: 'OGG' };
+  return { bytes: tagMp3(bytes, meta), tagged: true, format: 'MP3' };
+}
+
+async function fetchCover(track, cand) {
+  const img = (cand && cand.img) || track.img || '';
+  if (!img) return null;
+  try {
+    const resp = await proxyFetch(img);
+    if (!resp.ok) return null;
+    let buf = new Uint8Array(await resp.arrayBuffer());
+    let mime = (resp.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    if (buf[0] === 0x89 && buf[1] === 0x50) mime = 'image/png';
+    else if (buf[0] === 0xFF && buf[1] === 0xD8) mime = 'image/jpeg';
+    if (mime !== 'image/jpeg' && mime !== 'image/png') return null;
+    if (buf.length > 2.5 * 1048576 && typeof createImageBitmap === 'function') {
+      try {
+        const bmp = await createImageBitmap(new Blob([buf], { type: mime }));
+        const scale = Math.min(1, 1000 / Math.max(bmp.width, bmp.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(bmp.width * scale);
+        canvas.height = Math.round(bmp.height * scale);
+        canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+        const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.9));
+        if (blob) { buf = new Uint8Array(await blob.arrayBuffer()); mime = 'image/jpeg'; }
+      } catch {}
+    }
+    return buf.length ? { bytes: buf, mime } : null;
+  } catch { return null; }
+}
+
 async function downloadTrack(track, btn) {
   if (downloading) return toast('正在检测下载，请稍等');
   const scripts = (await repo.list('scripts')).filter((s) => s.enabled).sort((a, b) => (a.order || 0) - (b.order || 0));
@@ -1151,13 +1427,59 @@ async function downloadTrack(track, btn) {
     });
     const data = await resp.json();
     if (!data.ok) throw new Error(data.error || '下载令牌获取失败');
-    const a = document.createElement('a');
-    a.href = data.path;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    toast(`已选 ${PLATFORMS[best.platform] || best.platform} · ${best.scriptName} · ${QUALITY_LABEL[best.quality] || best.quality}${sizeText}，开始下载`, 6000);
+    const saveDirect = () => {
+      const a = document.createElement('a');
+      a.href = data.path;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    };
+    toast(`已选 ${PLATFORMS[best.platform] || best.platform} · ${best.scriptName} · ${QUALITY_LABEL[best.quality] || best.quality}${sizeText}，下载并写标签…`, 6000);
+    try {
+      // 拉完整文件 → 写标签（歌名/歌手/专辑/封面/歌词）→ 保存；任一步失败退回直链下载
+      const [fileResp, cover, lyrics] = await Promise.all([
+        fetch(data.path),
+        fetchCover(track, best.cand),
+        fetchLyric(best.cand).catch(() => '').then(async (l) => l || fetchLyric(track).catch(() => '')),
+      ]);
+      if (!fileResp.ok) throw new Error('拉流 ' + fileResp.status);
+      const total = parseInt(fileResp.headers.get('content-length') || '', 10) || best.size || 0;
+      const reader = fileResp.body.getReader();
+      const chunks = [];
+      let received = 0;
+      for (;;) {
+        const { done: streamDone, value } = await reader.read();
+        if (streamDone) break;
+        chunks.push(value);
+        received += value.length;
+        if (btn) btn.textContent = total ? `下载 ${Math.min(99, Math.floor(received / total * 100))}%` : `下载 ${(received / 1048576).toFixed(1)}MB`;
+      }
+      if (btn) btn.textContent = '写标签…';
+      const raw = concatBytes(chunks);
+      const meta = {
+        title: track.name, artist: track.singer,
+        album: (best.cand && best.cand.albumName) || track.albumName || '',
+        albumArtist: track.singer, lyrics: lyrics || '', cover,
+        comment: `Music Library · ${PLATFORMS[best.platform] || best.platform} · ${QUALITY_LABEL[best.quality] || best.quality}`,
+      };
+      const ext = filename.split('.').pop();
+      const { bytes: tagged, tagged: didTag } = tagAudioBytes(raw, ext, meta);
+      const blobUrl = URL.createObjectURL(new Blob([tagged], { type: 'application/octet-stream' }));
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+      toast(didTag
+        ? `下载完成，已写入标签${cover ? '与封面' : ''}${lyrics ? '、歌词' : ''}：${filename}`
+        : `下载完成（此格式暂不支持写标签，已保存原文件）：${filename}`, 6000);
+    } catch (tagErr) {
+      saveDirect();
+      toast('写标签没成功，已改为原文件直接下载：' + filename, 6000);
+    }
   } catch (e) {
     toast('下载失败：' + e.message, 6000);
   } finally {

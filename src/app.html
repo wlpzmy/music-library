@@ -1,0 +1,1947 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16181d">
+<title>音乐库</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<style>
+:root{--bg:#16181d;--panel:#1f222a;--panel2:#262a34;--text:#e8eaf0;--muted:#9aa3b2;--accent:#e8b34b;--accent2:#3fa7ff;--danger:#ff6b6b;--ok:#4ade80;--border:#313644}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;font-size:15px;padding-bottom:118px}
+button{font:inherit;color:inherit;background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:7px 13px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:#16181d;border-color:var(--accent);font-weight:600}
+button.small{padding:3px 9px;font-size:13px;border-radius:6px}
+button:disabled{opacity:.45;cursor:default}
+input,select,textarea{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:9px 12px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
+header{position:sticky;top:0;z-index:20;background:rgba(22,24,29,.95);backdrop-filter:blur(8px);border-bottom:1px solid var(--border);padding:10px 14px}
+header .row{display:flex;gap:10px;align-items:center;max-width:980px;margin:0 auto}
+header h1{font-size:18px;color:var(--accent);white-space:nowrap}
+nav{display:flex;gap:6px;max-width:980px;margin:10px auto 0;flex-wrap:wrap}
+nav button{border-radius:999px;padding:5px 14px;background:transparent}
+nav button.active{background:var(--accent);color:#16181d;border-color:var(--accent);font-weight:600}
+main{max-width:980px;margin:0 auto;padding:14px}
+.searchbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.searchbar input[type=text]{flex:1;min-width:160px}
+.plat-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.plat-tabs button{border-radius:999px;padding:4px 13px;background:transparent;font-size:14px}
+.plat-tabs button.active{background:var(--panel2);border-color:var(--accent);color:var(--accent)}
+.song{display:flex;gap:12px;align-items:center;padding:9px 10px;border-radius:10px}
+.song:hover{background:var(--panel)}
+.song.playing{background:var(--panel2)}
+.song img{width:46px;height:46px;border-radius:8px;object-fit:cover;background:var(--panel2);flex:none}
+.song .meta{flex:1;min-width:0}
+.song .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.song .sub{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.badge{display:inline-block;font-size:11px;padding:1px 6px;border:1px solid var(--border);border-radius:4px;color:var(--muted);margin-right:4px;vertical-align:1px}
+.badge.plat{color:var(--accent2);border-color:var(--accent2)}
+.badge.hi{color:var(--accent);border-color:var(--accent)}
+.song .acts{display:flex;gap:5px;flex:none}
+.empty{color:var(--muted);text-align:center;padding:44px 10px;line-height:1.8}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:12px}
+.card h3{font-size:15px;margin-bottom:8px}
+.muted{color:var(--muted);font-size:13px;line-height:1.7}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{border-bottom:1px solid var(--border);padding:7px 6px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:500}
+.ok{color:var(--ok)} .bad{color:var(--danger)} .warn{color:var(--accent)}
+#player{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(31,34,42,.97);border-top:1px solid var(--border);padding:8px 14px calc(10px + env(safe-area-inset-bottom))}
+#player .inner{max-width:980px;margin:0 auto}
+#player .top{display:flex;gap:12px;align-items:center}
+#player img{width:48px;height:48px;border-radius:8px;object-fit:cover;background:var(--panel2)}
+#player .meta{flex:1;min-width:0}
+#player .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+#player .sub{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#player .ctrls{display:flex;gap:6px;align-items:center}
+#player .ctrls button{border-radius:50%;width:40px;height:40px;padding:0;font-size:16px}
+#btnPlay{background:var(--accent);color:#16181d;border-color:var(--accent);width:46px;height:46px;font-size:19px}
+#progressRow{display:flex;gap:10px;align-items:center;margin-top:7px;font-size:12px;color:var(--muted)}
+#progress{flex:1;accent-color:var(--accent)}
+#vol{width:80px;accent-color:var(--accent)}
+#lyricBox{max-height:46vh;overflow-y:auto;text-align:center;padding:16px 8px;line-height:2.1;color:var(--muted)}
+#lyricBox .cur{color:var(--accent);font-weight:600;font-size:17px}
+#loginMask{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px}
+#loginMask .box{width:100%;max-width:340px;text-align:center}
+#loginMask h1{color:var(--accent);margin-bottom:8px}
+#loginMask input{width:100%;margin:16px 0 10px;text-align:center}
+#loginMask button{width:100%;padding:11px}
+#toast{position:fixed;left:50%;bottom:140px;transform:translateX(-50%);z-index:90;background:var(--panel2);border:1px solid var(--border);color:var(--text);padding:10px 18px;border-radius:10px;display:none;max-width:92vw;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.modal{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:18px}
+.modal .box{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:18px;width:100%;max-width:520px;max-height:86vh;overflow-y:auto}
+.modal h3{margin-bottom:12px}
+.modal textarea{width:100%;min-height:130px;font-family:monospace;font-size:12px}
+.modal .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.script-item{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)}
+.script-item:last-child{border-bottom:none}
+.script-item .meta{flex:1;min-width:0}
+.switch{position:relative;width:44px;height:24px;flex:none}
+.switch input{opacity:0;width:0;height:0}
+.switch span{position:absolute;inset:0;background:var(--panel2);border:1px solid var(--border);border-radius:999px;cursor:pointer;transition:.2s}
+.switch span:before{content:"";position:absolute;width:18px;height:18px;left:2px;top:2px;background:var(--muted);border-radius:50%;transition:.2s}
+.switch input:checked+span{background:var(--accent);border-color:var(--accent)}
+.switch input:checked+span:before{transform:translateX(20px);background:#16181d}
+@media(max-width:640px){#vol{display:none}.song .acts button{padding:3px 7px}header h1{font-size:16px}}
+</style>
+</head>
+<body>
+<div id="loginMask" style="display:none">
+  <div class="box">
+    <h1>♪ 音乐库</h1>
+    <p class="muted">私人音乐库，请输入口令</p>
+    <input id="loginPwd" type="password" placeholder="口令" autocomplete="current-password">
+    <button id="loginBtn" class="primary">进入</button>
+    <p id="loginErr" class="bad" style="margin-top:10px;font-size:13px"></p>
+  </div>
+</div>
+
+<header>
+  <div class="row">
+    <h1>♪ 音乐库</h1>
+    <span class="muted" id="scriptStatus"></span>
+    <span style="flex:1"></span>
+    <button class="small" id="logoutBtn">退出</button>
+  </div>
+  <nav id="mainNav">
+    <button data-view="search" class="active">搜索</button>
+    <button data-view="favorites">收藏</button>
+    <button data-view="playlists">歌单</button>
+    <button data-view="history">历史</button>
+    <button data-view="scripts">音源</button>
+    <button data-view="selftest">音源自检</button>
+    <button data-view="settings">设置</button>
+  </nav>
+</header>
+
+<main>
+  <section id="view-search">
+    <div class="searchbar">
+      <input type="text" id="searchInput" placeholder="搜索歌曲 / 歌手，例如：周杰伦 晴天">
+      <button id="searchBtn" class="primary">搜索</button>
+    </div>
+    <div class="plat-tabs" id="platTabs"></div>
+    <div id="searchResult"><div class="empty">搜一首歌开始。<br>播放需要先在「音源」页导入你自己的洛雪音源脚本。</div></div>
+  </section>
+  <section id="view-favorites" style="display:none"><div id="favList"></div></section>
+  <section id="view-playlists" style="display:none">
+    <div class="searchbar">
+      <input type="text" id="newPlaylistName" placeholder="新歌单名称">
+      <button id="createPlaylistBtn" class="primary">新建歌单</button>
+    </div>
+    <div id="playlistList"></div>
+    <div id="playlistDetail"></div>
+  </section>
+  <section id="view-history" style="display:none"><div id="historyList"></div></section>
+  <section id="view-scripts" style="display:none">
+    <div class="card">
+      <h3>导入音源脚本</h3>
+      <p class="muted">空壳设计：本站不内置任何音源。脚本只保存在你这台设备的浏览器里，永不上传服务器、不进备份。脚本在隔离沙箱中运行，网络请求经本站代理转发。</p>
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+        <button id="importFileBtn" class="primary">选择 .js 文件导入</button>
+        <button id="importPasteBtn">粘贴代码导入</button>
+        <input type="file" id="scriptFile" accept=".js,text/javascript" multiple style="display:none">
+      </div>
+    </div>
+    <div class="card"><h3>我的音源</h3><div id="scriptList"><div class="empty">还没有导入音源脚本</div></div></div>
+  </section>
+  <section id="view-selftest" style="display:none">
+    <div class="card">
+      <h3>音源自检（筛选工具）</h3>
+      <p class="muted">多个音源与平台 8 路并发检测、同平台内从高到低逐音质档试解链，并对解出的直链做 Range 拉流校验（确认能真实拿到音频）。结果只存本地。导入音源后会自动自检，此前已导入但未检过的音源打开页面也会自动补检；每个音源独立判定，某平台在所有启用音源都失效时自动屏蔽，搜索不再显示该平台的歌，重新自检通过后自动恢复。覆盖平台越多、可用音质越高，排名越靠前。注意：解链请求经本站服务器出口发出，封禁机房 IP 的音源在这里会失败（在手机洛雪里可能正常）。</p>
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center">
+        <button id="selftestBtn" class="primary">开始自检</button>
+        <button id="selftestStopBtn" style="display:none">停止</button>
+        <span class="muted" id="selftestProgress"></span>
+      </div>
+    </div>
+    <div id="selftestResult"></div>
+  </section>
+  <section id="view-settings" style="display:none">
+    <div class="card">
+      <h3>数据备份</h3>
+      <p class="muted">导出收藏、歌单、历史为 JSON（不含音源脚本与任何直链）。换设备时导入即可恢复。</p>
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+        <button id="exportBtn" class="primary">导出备份</button>
+        <button id="importBtn">导入备份</button>
+        <input type="file" id="backupFile" accept=".json,application/json" style="display:none">
+      </div>
+    </div>
+    <div class="card">
+      <h3>关于</h3>
+      <p class="muted">私人音乐库：只存歌曲身份（平台+歌曲ID），播放时现解析，不存音乐本体。<br>
+      五平台搜索移植自洛雪 X（lx-lxwalnut-music-mobile，Apache-2.0）。<br>
+      音质策略：默认最高，失败自动降级。TG 曲库为预留模式，后续接入。</p>
+    </div>
+  </section>
+  <div id="lyricCard" class="card" style="display:none">
+    <h3>歌词</h3>
+    <div id="lyricBox"><span class="muted">暂无歌词</span></div>
+  </div>
+</main>
+
+<div id="player">
+  <div class="inner">
+    <div class="top">
+      <img id="pCover" alt="">
+      <div class="meta">
+        <div class="name" id="pName">未在播放</div>
+        <div class="sub" id="pSub">搜索一首歌，点播放</div>
+      </div>
+      <div class="ctrls">
+        <button id="btnMode" title="播放模式">顺序</button>
+        <button id="btnPrev" title="上一首">⏮</button>
+        <button id="btnPlay" title="播放/暂停">▶</button>
+        <button id="btnNext" title="下一首">⏭</button>
+        <button id="btnLyric" title="歌词">词</button>
+        <button id="btnDownload" title="下载最高音质">下载</button>
+      </div>
+    </div>
+    <div id="progressRow">
+      <span id="timeCur">0:00</span>
+      <input type="range" id="progress" min="0" max="1000" value="0">
+      <span id="timeDur">0:00</span>
+      <input type="range" id="vol" min="0" max="100" value="90" title="音量">
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="pasteModal">
+  <div class="box">
+    <h3>粘贴音源脚本代码</h3>
+    <textarea id="pasteCode" placeholder="把 .js 音源脚本全文粘贴到这里"></textarea>
+    <div class="row">
+      <button id="pasteCancel">取消</button>
+      <button id="pasteOk" class="primary">导入</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="playlistModal">
+  <div class="box">
+    <h3>加入歌单</h3>
+    <div id="playlistPickList"></div>
+    <div class="row"><button id="playlistPickCancel">取消</button></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<audio id="audio" preload="auto"></audio>
+<script>
+'use strict';
+/* ================= 基础工具 ================= */
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uuid = () => crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = Math.random()*16|0; return (c==='x'?r:(r&0x3|0x8)).toString(16); });
+let toastTimer = null;
+function toast(msg, ms = 3200) {
+  const t = $('#toast'); t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.display = 'none', ms);
+}
+const PLATFORMS = { kw:'酷我', kg:'酷狗', wy:'网易云', tx:'QQ音乐', mg:'咪咕', qs:'汽水' };
+const QUALITY_ORDER = ['master','atmos_plus','atmos','hires','flac24bit','flac','320k','192k','128k'];
+const QUALITY_LABEL = { master:'母带', atmos_plus:'全景声+', atmos:'全景声', hires:'Hi-Res', flac24bit:'24bit无损', flac:'无损', '320k':'320k', '192k':'192k', '128k':'128k' };
+const qRank = (q) => { const i = QUALITY_ORDER.indexOf(q); return i < 0 ? 99 : i; };
+function fmtTime(sec) { sec = Math.max(0, Math.floor(sec || 0)); return Math.floor(sec/60) + ':' + String(sec%60).padStart(2,'0'); }
+function decodeName(s) { try { return decodeURIComponent(String(s ?? '')); } catch { return String(s ?? ''); } }
+function sizeFormate(bytes) { if (!bytes) return ''; const mb = bytes/1048576; return mb >= 1 ? mb.toFixed(2)+'MB' : (bytes/1024).toFixed(0)+'KB'; }
+
+/* MD5（供咪咕签名与脚本 utils 使用） */
+function md5(input) {
+  const S=[7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,5,9,14,20,5,9,14,20,5,9,14,20,5,9,14,20,4,11,16,23,4,11,16,23,4,11,16,23,4,11,16,23,6,10,15,21,6,10,15,21,6,10,15,21,6,10,15,21];
+  const K=[]; for(let i=0;i<64;i++) K[i]=Math.floor(Math.abs(Math.sin(i+1))*4294967296);
+  const bytes = typeof input==='string' ? new TextEncoder().encode(input) : input;
+  const origLen = bytes.length;
+  const padded = new Uint8Array(Math.floor((origLen+9+63)/64)*64);
+  padded.set(bytes); padded[origLen]=0x80;
+  const dv=new DataView(padded.buffer);
+  dv.setUint32(padded.length-8, (origLen*8)>>>0, true);
+  dv.setUint32(padded.length-4, Math.floor(origLen/536870912), true);
+  let a0=0x67452301,b0=0xefcdab89,c0=0x98badcfe,d0=0x10325476;
+  const rotl=(x,c)=>(x<<c)|(x>>>(32-c));
+  for(let off=0;off<padded.length;off+=64){
+    const M=[]; for(let i=0;i<16;i++) M[i]=dv.getUint32(off+i*4,true);
+    let A=a0,B=b0,C=c0,D=d0;
+    for(let i=0;i<64;i++){
+      let F,g;
+      if(i<16){F=(B&C)|(~B&D);g=i;} else if(i<32){F=(D&B)|(~D&C);g=(5*i+1)%16;}
+      else if(i<48){F=B^C^D;g=(3*i+5)%16;} else {F=C^(B|~D);g=(7*i)%16;}
+      F=(F+A+K[i]+M[g])>>>0; A=D;D=C;C=B; B=(B+rotl(F,S[i]))>>>0;
+    }
+    a0=(a0+A)>>>0;b0=(b0+B)>>>0;c0=(c0+C)>>>0;d0=(d0+D)>>>0;
+  }
+  return [a0,b0,c0,d0].map(n=>[0,8,16,24].map(s=>((n>>s)&255).toString(16).padStart(2,'0')).join('')).join('');
+}
+
+/* ================= IndexedDB 仓储层 =================
+   记录统一带 id/updated_at/deleted/schema_version/device_id；
+   导出格式与将来同步载荷同一种序列化。脚本单独存 scripts 表，永不导出。 */
+const SCHEMA_VERSION = 1;
+const deviceId = (() => { let d = localStorage.getItem('music_device_id'); if (!d) { d = uuid(); localStorage.setItem('music_device_id', d); } return d; })();
+let dbPromise = null;
+function openDB() {
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve, reject) => {
+    const req = indexedDB.open('music-library', 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      for (const name of ['favorites','history','playlists','scripts','selftest']) db.createObjectStore(name, { keyPath: 'id' });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  return dbPromise;
+}
+async function idb(store, mode, fn) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, mode);
+    const req = fn(tx.objectStore(store));
+    tx.oncomplete = () => resolve(req && req.result);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+const repo = {
+  async list(store) { const all = await idb(store, 'readonly', (s) => s.getAll()); return (all || []).filter((r) => !r.deleted); },
+  async get(store, id) { return idb(store, 'readonly', (s) => s.get(id)); },
+  async put(store, rec) {
+    rec.updated_at = Date.now(); rec.schema_version = SCHEMA_VERSION; rec.device_id = deviceId;
+    if (rec.deleted == null) rec.deleted = false;
+    await idb(store, 'readwrite', (s) => s.put(rec));
+    return rec;
+  },
+  async remove(store, id) { // 墓碑删除（为将来同步预留）
+    const rec = await repo.get(store, id);
+    if (rec) { rec.deleted = true; await repo.put(store, rec); }
+  },
+  async hardRemove(store, id) { await idb(store, 'readwrite', (s) => s.delete(id)); },
+};
+
+/* 歌曲身份：UUID + 来源类型 + 平台 + 平台歌曲ID + 原始解链字段，绝不存解出直链 */
+function trackFromSearch(item) {
+  return {
+    id: uuid(), sourceType: 'lx-script', platform: item.source,
+    songmid: item.songmid, name: item.name, singer: item.singer,
+    albumName: item.albumName || '', albumId: item.albumId || '',
+    interval: item.interval || '', img: item.img || '',
+    types: (item.types || []).map((t) => t.type),
+    raw: {
+      songmid: item.songmid, name: item.name, singer: item.singer,
+      albumName: item.albumName || '', albumId: item.albumId || '',
+      hash: item.hash || undefined, copyrightId: item.copyrightId || undefined,
+      strMediaMid: item.strMediaMid || undefined, albumMid: item.albumMid || undefined,
+      songId: item.songId || undefined, lrcUrl: item.lrcUrl || undefined,
+      types: item.types || [], _types: item._types || {},
+    },
+  };
+}
+const trackKey = (t) => t.sourceType + '|' + t.platform + '|' + t.songmid;
+
+/* ================= 代理请求 ================= */
+async function proxyFetch(url, options = {}) {
+  const resp = await fetch('/api/proxy', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url, method: options.method || 'GET', headers: options.headers || {}, body: options.body, bodyEncoding: options.bodyEncoding }),
+  });
+  if (resp.status === 401) { showLogin(); throw new Error('未登录'); }
+  return resp;
+}
+async function proxyJSON(url, options = {}) {
+  const resp = await proxyFetch(url, options);
+  const text = await resp.text();
+  try { return { status: resp.status, body: JSON.parse(text) }; }
+  catch { return { status: resp.status, body: text }; }
+}
+
+/* ================= 五平台搜索 =================
+   移植自洛雪 X（WalnutBai/lx-lxwalnut-music-mobile，Apache-2.0）
+   src/utils/musicSdk/{kw,kg,wy,tx,mg}/musicSearch.js，按网页环境改写请求层：
+   所有请求经本站 Worker 代理发出。原项目 SerpApi 兜底（含第三方 key）未移植。 */
+const UA_DESKTOP = 'Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/69.0.3497.100 Safari/537.36';
+
+const searchSDK = {
+  /* ---- 酷我 ---- */
+  async kw(str, page = 1, limit = 30) {
+    const url = `http://search.kuwo.cn/r.s?client=kt&all=${encodeURIComponent(str)}&pn=${page-1}&rn=${limit}&uid=794762570&ver=kwplayer_ar_9.2.2.1&vipver=1&show_copyright_off=1&newver=1&ft=music&cluster=0&strategy=2012&encoding=utf8&rformat=json&vermerge=1&mobi=1&issubtitle=1`;
+    const { body } = await proxyJSON(url);
+    if (!body || !body.abslist) throw new Error('酷我搜索无结果');
+    const reg = /level:(\w+),bitrate:(\d+),format:(\w+),size:([\w.]+)/;
+    const bitMap = { '20900':'master','20501':'atmos_plus','20201':'atmos','4000':'hires','2000':'flac','320':'320k','128':'128k' };
+    const list = [];
+    for (const info of body.abslist) {
+      if (!info.N_MINFO) continue;
+      const types = [], _types = {};
+      for (const part of info.N_MINFO.split(';')) {
+        const m = part.match(reg);
+        if (m && bitMap[m[2]]) { const t = bitMap[m[2]]; types.push({ type: t, size: (m[4]||'').toUpperCase() }); _types[t] = { size: (m[4]||'').toUpperCase() }; }
+      }
+      types.reverse();
+      list.push({
+        name: decodeName(info.SONGNAME), singer: decodeName(info.ARTIST).replace(/&/g, '、'),
+        source: 'kw', songmid: String(info.MUSICRID || '').replace('MUSIC_', ''),
+        albumId: decodeName(info.ALBUMID || ''), albumName: info.ALBUM ? decodeName(info.ALBUM) : '',
+        interval: fmtTime(parseInt(info.DURATION) || 0),
+        img: info.web_albumpic_short ? 'https://img1.kuwo.cn/star/albumcover/' + info.web_albumpic_short.replace('120/', '500/') : '',
+        types, _types,
+      });
+    }
+    return { list, total: parseInt(body.TOTAL) || list.length };
+  },
+
+  /* ---- 酷狗 ---- */
+  async kg(str, page = 1, limit = 30) {
+    const url = `https://songsearch.kugou.com/song_search_v2?keyword=${encodeURIComponent(str)}&page=${page}&pagesize=${limit}&userid=0&clientver=&platform=WebFilter&filter=2&iscorrection=1&privilege_filter=0&area_code=1`;
+    const { body } = await proxyJSON(url, { headers: { 'User-Agent': UA_DESKTOP } });
+    if (!body || body.error_code !== 0 || !body.data) throw new Error('酷狗搜索失败' + (body && body.error_msg ? '：' + body.error_msg : ''));
+    const seen = new Set(); const items = [];
+    for (const item of body.data.lists || []) {
+      for (const it of [item, ...(item.Grp || [])]) {
+        const key = it.Audioid + it.FileHash;
+        if (!seen.has(key)) { seen.add(key); items.push(it); }
+      }
+    }
+    const list = items.map((item) => {
+      // 音质档位按搜索结果自带字段推断（原项目另调批量音质接口，此处简化）
+      const types = [], _types = {};
+      const add = (t, size) => { if (size) { types.push({ type: t, size: sizeFormate(size) }); _types[t] = { size: sizeFormate(size) }; } };
+      add('128k', item.FileSize); add('320k', item.HQFileSize); add('flac', item.SQFileSize); add('hires', item.ResFileSize);
+      types.reverse();
+      return {
+        name: decodeName((item.OriSongName || item.SongName || '') + (item.Suffix ? ' ' + item.Suffix : '')),
+        singer: decodeName((item.Singers || []).map((s) => s.name).join('、')),
+        source: 'kg', songmid: item.Audioid, songId: item.Audioid, hash: item.FileHash,
+        albumId: item.AlbumID, albumName: decodeName(item.AlbumName || ''),
+        interval: fmtTime(item.Duration || 0),
+        img: item.Image ? item.Image.replace('{size}', '480') : '',
+        types, _types,
+      };
+    });
+    return { list, total: body.data.total || list.length };
+  },
+
+  /* ---- 网易云（eapi 加密） ---- */
+  async wy(str, page = 1, limit = 30) {
+    // 洛雪 X 现行接口 /api/search/song/list/page 经 CF 出口返回「搜索结果空」，
+    // 改用同为 eapi 的 /api/cloudsearch/pc（洛雪 X 歌手搜索同款接口），实测可通。
+    const body = await eapiRequest('/api/cloudsearch/pc', {
+      s: str, type: 1, limit, total: page == 1, offset: limit * (page - 1),
+    });
+    if (!body || !body.result || !Array.isArray(body.result.songs)) {
+      throw new Error('网易云搜索失败' + (body && body.message ? '：' + body.message : ''));
+    }
+    const list = body.result.songs.map((item) => {
+      const types = [], _types = {};
+      const add = (t, o) => { if (o) { types.push({ type: t, size: sizeFormate(o.size) }); _types[t] = { size: sizeFormate(o.size) }; } };
+      add('hires', item.hr); add('flac', item.sq); add('320k', item.h);
+      if (!_types['128k']) add('128k', item.m);
+      if (!_types['128k']) add('128k', item.l);
+      types.reverse();
+      return {
+        name: item.name, singer: (item.ar || []).map((a) => a.name).join('、'),
+        source: 'wy', songmid: item.id, albumId: item.al && item.al.id,
+        albumName: item.al ? item.al.name : '', interval: fmtTime((item.dt || 0) / 1000),
+        img: item.al ? item.al.picUrl : '', types, _types,
+      };
+    });
+    return { list, total: body.result.songCount || list.length };
+  },
+
+  /* ---- QQ音乐（zzc 签名） ---- */
+  async tx(str, page = 1, limit = 30) {
+    const requestData = {
+      comm: { _channelid:'0', _os_version:'6.2.9200-2', ct:'19', cv:'2151', guid:'1F70E520B2EAA7D25E11760783C53CA9', patch:'118', psrf_access_token_expiresAt:0, psrf_qqaccess_token:'', psrf_qqopenid:'', psrf_qqunionid:'', tmeAppID:'qqmusic', tmeLoginType:0, uin:'0', wid:'7223299733393904640' },
+      'music.search.SearchCgiService': {
+        module: 'music.search.SearchCgiService', method: 'DoSearchForQQMusicDesktop',
+        param: { grp:1, num_per_page:limit, page_num:page, query:str, remoteplace:'txt.newclient.top', search_type:0,
+          searchid: [...crypto.getRandomValues(new Uint8Array(16))].map((b)=>b.toString(16).padStart(2,'0')).join('').toUpperCase() + String(Math.floor(Math.random()*100000)).padStart(5,'0') },
+      },
+    };
+    const sign = await zzcSign(JSON.stringify(requestData));
+    const { body } = await proxyJSON(`https://u.y.qq.com/cgi-bin/musics.fcg?sign=${sign}`, {
+      method: 'POST', headers: { 'User-Agent': 'QQMusic 14090508(android 12)', 'Content-Type': 'application/json' },
+      body: JSON.stringify(requestData),
+    });
+    const req = body && body['music.search.SearchCgiService'];
+    if (!body || body.code != 0 || !req || req.code != 0) throw new Error('QQ音乐搜索失败 code=' + (body && body.code));
+    const strip = (s) => String(s || '').replace(/<\/?em>/g, '');
+    const rawList = (((req.data || {}).body || {}).song || {}).list || [];
+    const list = [];
+    for (const item of rawList) {
+      if (!item.file || !item.file.media_mid) continue;
+      const f = item.file; const types = [], _types = {};
+      const add = (t, size) => { if (size) { types.push({ type: t, size: sizeFormate(size) }); _types[t] = { size: sizeFormate(size) }; } };
+      add('128k', f.size_128mp3); add('320k', f.size_320mp3); add('flac', f.size_flac); add('hires', f.size_hires);
+      if (f.size_new) { add('atmos', f.size_new[1]); add('atmos_plus', f.size_new[2]); add('master', f.size_new[0]); }
+      types.reverse();
+      const albumId = item.album ? item.album.mid : '';
+      list.push({
+        name: strip(item.title), singer: (item.singer || []).map((s) => strip(s.name)).join('、'),
+        source: 'tx', songmid: item.mid, songId: item.id, strMediaMid: f.media_mid,
+        albumId, albumMid: albumId, albumName: item.album ? strip(item.album.name) : '',
+        interval: fmtTime(item.interval || 0),
+        img: albumId && albumId !== '空' ? `https://y.gtimg.cn/music/photo_new/T002R500x500M000${albumId}.jpg`
+          : (item.singer && item.singer[0] ? `https://y.gtimg.cn/music/photo_new/T001R500x500M000${item.singer[0].mid}.jpg` : ''),
+        types, _types,
+      });
+    }
+    return { list, total: ((req.data || {}).meta || {}).sum || list.length };
+  },
+
+  /* ---- 咪咕（签名头） ---- */
+  async mg(str, page = 1, limit = 20) {
+    const time = Date.now().toString();
+    const deviceId = '963B7AA0D21511ED807EE5846EC87D20';
+    const sign = md5(`${str}6cdc72a439cef99a3418d2a78aa28c73yyapp2d16148780a1dcc7408e06336b98cfd50${deviceId}${time}`);
+    const url = `https://jadeite.migu.cn/music_search/v3/search/searchAll?isCorrect=0&isCopyright=1&searchSwitch=%7B%22song%22%3A1%2C%22album%22%3A0%2C%22singer%22%3A0%2C%22tagSong%22%3A1%2C%22mvSong%22%3A0%2C%22bestShow%22%3A1%2C%22songlist%22%3A0%2C%22lyricSong%22%3A0%7D&pageSize=${limit}&text=${encodeURIComponent(str)}&pageNo=${page}&sort=0&sid=USS`;
+    const { body } = await proxyJSON(url, { headers: {
+      uiVersion: 'A_music_3.6.1', deviceId, timestamp: time, sign, channel: '0146921',
+      'User-Agent': 'Mozilla/5.0 (Linux; U; Android 11.0.0; zh-cn; MI 11 Build/OPR1.170623.032) AppleWebKit/534.30 (KHTML, like Gecko) Version/4.0 Mobile Safari/534.30',
+    }});
+    if (!body || body.code !== '000000') throw new Error('咪咕搜索失败' + (body && body.info ? '：' + body.info : ''));
+    const songData = body.songResultData || { resultList: [], totalCount: 0 };
+    const list = []; const ids = new Set();
+    const fmtMap = { PQ:'128k', HQ:'320k', SQ:'flac', ZQ24:'hires' };
+    for (const group of songData.resultList || []) {
+      for (const data of group) {
+        if (!data.songId || !data.copyrightId || ids.has(data.copyrightId)) continue;
+        ids.add(data.copyrightId);
+        const types = [], _types = {};
+        for (const t of data.audioFormats || []) {
+          const q = fmtMap[t.formatType];
+          if (q) { const size = sizeFormate(t.asize ?? t.isize); types.push({ type: q, size }); _types[q] = { size }; }
+        }
+        let img = data.img3 || data.img2 || data.img1 || '';
+        if (img && !/^https?:/.test(img)) img = 'http://d.musicapp.migu.cn' + img;
+        list.push({
+          name: data.name, singer: (data.singerList || []).map((s) => s.name).join('、'),
+          source: 'mg', songmid: data.songId, copyrightId: data.copyrightId,
+          albumId: data.albumId, albumName: data.album || '',
+          interval: data.duration || '', img, lrcUrl: data.lrcUrl || '',
+          types, _types,
+        });
+      }
+    }
+    return { list, total: parseInt(songData.totalCount) || list.length };
+  },
+};
+
+/* 网易 eapi：AES-128-ECB（WebCrypto 用 CBC 零 IV 逐块模拟） */
+async function aesEcbEncrypt(text, keyStr) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(keyStr), { name: 'AES-CBC' }, false, ['encrypt']);
+  let data = new TextEncoder().encode(text);
+  const pad = 16 - (data.length % 16);
+  const padded = new Uint8Array(data.length + pad);
+  padded.set(data); padded.fill(pad, data.length);
+  const out = new Uint8Array(padded.length);
+  for (let i = 0; i < padded.length; i += 16) {
+    const block = await crypto.subtle.encrypt({ name: 'AES-CBC', iv: new Uint8Array(16) }, key, padded.subarray(i, i + 16));
+    out.set(new Uint8Array(block).subarray(0, 16), i);
+  }
+  return [...out].map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+async function eapiRequest(apiPath, data) {
+  const text = JSON.stringify(data);
+  const digest = md5(`nobody${apiPath}use${text}md5forencrypt`);
+  const params = await aesEcbEncrypt(`${apiPath}-36cd479b6b5-${text}-36cd479b6b5-${digest}`, 'e82ckenh8dichen8');
+  const { body } = await proxyJSON('https://interface.music.163.com/eapi/batch', {
+    method: 'POST',
+    headers: { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/60.0.3112.90 Safari/537.36', Origin: 'https://music.163.com', 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'params=' + encodeURIComponent(params),
+  });
+  return body;
+}
+/* QQ zzc 签名（移植自洛雪 X tx/utils/crypto.js） */
+async function zzcSign(text) {
+  const hashBuf = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(text));
+  const hash = [...new Uint8Array(hashBuf)].map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+  const P1 = [23,14,6,36,16,7,19], P2 = [16,1,32,12,19,27,8,5];
+  const SCRAMBLE = [89,39,179,150,218,82,58,252,177,52,186,123,120,64,242,133,143,161,121,179];
+  const part1 = P1.map((i) => hash[i]).join('');
+  const part2 = P2.map((i) => hash[i]).join('');
+  const part3 = SCRAMBLE.map((v, i) => v ^ parseInt(hash.slice(i*2, i*2+2), 16));
+  const b64 = btoa(String.fromCharCode(...part3)).replace(/[\\\/+=]/g, '');
+  return `zzc${part1}${b64}${part2}`.toLowerCase();
+}
+
+/* LX_CRYPTO_START */
+/* 沙箱同步加密：LX 脚本期望 aesEncrypt/rsaEncrypt 同步返回 Buffer，
+   WebCrypto 是异步的用不了，故纯 JS 实现 AES(ECB/CBC/CTR, PKCS7) 与
+   RSA PKCS#1 v1.5 公钥加密（PEM/SPKI/PKCS#1 解析 + BigInt 模幂）。
+   本函数自包含，经 toString 注入沙箱，不引用外部变量。 */
+function createLxCrypto() {
+  const toBytes = (v) => {
+    if (v == null) return new Uint8Array(0);
+    if (typeof v === 'string') return new TextEncoder().encode(v);
+    if (v instanceof Uint8Array) return v;
+    if (v instanceof ArrayBuffer) return new Uint8Array(v);
+    if (ArrayBuffer.isView(v)) return new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+    if (Array.isArray(v)) return Uint8Array.from(v);
+    if (Array.isArray(v.data)) return Uint8Array.from(v.data);
+    throw new Error('不支持的字节类型');
+  };
+  /* ---- AES ---- */
+  const exp = new Uint8Array(512), log = new Uint8Array(256);
+  let gx = 1;
+  for (let i = 0; i < 255; i++) {
+    exp[i] = gx; log[gx] = i;
+    const xt = ((gx << 1) & 255) ^ (gx & 128 ? 0x1b : 0);
+    gx = xt ^ gx;
+  }
+  for (let i = 255; i < 512; i++) exp[i] = exp[i - 255];
+  const gmul = (a, b) => (a && b) ? exp[log[a] + log[b]] : 0;
+  const sbox = new Uint8Array(256), invSbox = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) {
+    const inv = i ? exp[255 - log[i]] : 0;
+    let s = inv;
+    for (let r = 1; r <= 4; r++) s ^= ((inv << r) | (inv >> (8 - r))) & 255;
+    s = (s ^ 0x63) & 255;
+    sbox[i] = s; invSbox[s] = i;
+  }
+  const rcon = [0x01,0x02,0x04,0x08,0x10,0x20,0x40,0x80,0x1b,0x36,0x6c,0xd8,0xab,0x4d];
+  function expandKey(key) {
+    const Nk = key.length / 4, Nr = Nk + 6;
+    const w = new Uint8Array(16 * (Nr + 1));
+    w.set(key);
+    for (let i = Nk; i < 4 * (Nr + 1); i++) {
+      let t0 = w[(i - 1) * 4], t1 = w[(i - 1) * 4 + 1], t2 = w[(i - 1) * 4 + 2], t3 = w[(i - 1) * 4 + 3];
+      if (i % Nk === 0) {
+        const u0 = sbox[t1] ^ rcon[i / Nk - 1], u1 = sbox[t2], u2 = sbox[t3], u3 = sbox[t0];
+        t0 = u0; t1 = u1; t2 = u2; t3 = u3;
+      } else if (Nk > 6 && i % Nk === 4) {
+        t0 = sbox[t0]; t1 = sbox[t1]; t2 = sbox[t2]; t3 = sbox[t3];
+      }
+      w[i * 4] = w[(i - Nk) * 4] ^ t0;
+      w[i * 4 + 1] = w[(i - Nk) * 4 + 1] ^ t1;
+      w[i * 4 + 2] = w[(i - Nk) * 4 + 2] ^ t2;
+      w[i * 4 + 3] = w[(i - Nk) * 4 + 3] ^ t3;
+    }
+    return { w, Nr };
+  }
+  function encryptBlock(input, rk) {
+    const s = Uint8Array.from(input), { w, Nr } = rk;
+    const addRound = (round) => { for (let i = 0; i < 16; i++) s[i] ^= w[round * 16 + i]; };
+    addRound(0);
+    for (let round = 1; round <= Nr; round++) {
+      for (let i = 0; i < 16; i++) s[i] = sbox[s[i]];
+      const t = Uint8Array.from(s);
+      for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) s[c * 4 + r] = t[((c + r) % 4) * 4 + r];
+      if (round < Nr) {
+        for (let c = 0; c < 4; c++) {
+          const a0 = s[c * 4], a1 = s[c * 4 + 1], a2 = s[c * 4 + 2], a3 = s[c * 4 + 3];
+          s[c * 4]     = gmul(a0, 2) ^ gmul(a1, 3) ^ a2 ^ a3;
+          s[c * 4 + 1] = a0 ^ gmul(a1, 2) ^ gmul(a2, 3) ^ a3;
+          s[c * 4 + 2] = a0 ^ a1 ^ gmul(a2, 2) ^ gmul(a3, 3);
+          s[c * 4 + 3] = gmul(a0, 3) ^ a1 ^ a2 ^ gmul(a3, 2);
+        }
+      }
+      addRound(round);
+    }
+    return s;
+  }
+  function decryptBlock(input, rk) {
+    const s = Uint8Array.from(input), { w, Nr } = rk;
+    const addRound = (round) => { for (let i = 0; i < 16; i++) s[i] ^= w[round * 16 + i]; };
+    addRound(Nr);
+    for (let round = Nr - 1; round >= 0; round--) {
+      const t = Uint8Array.from(s);
+      for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) s[c * 4 + r] = t[((c - r + 4) % 4) * 4 + r];
+      for (let i = 0; i < 16; i++) s[i] = invSbox[s[i]];
+      addRound(round);
+      if (round > 0) {
+        for (let c = 0; c < 4; c++) {
+          const a0 = s[c * 4], a1 = s[c * 4 + 1], a2 = s[c * 4 + 2], a3 = s[c * 4 + 3];
+          s[c * 4]     = gmul(a0, 14) ^ gmul(a1, 11) ^ gmul(a2, 13) ^ gmul(a3, 9);
+          s[c * 4 + 1] = gmul(a0, 9) ^ gmul(a1, 14) ^ gmul(a2, 11) ^ gmul(a3, 13);
+          s[c * 4 + 2] = gmul(a0, 13) ^ gmul(a1, 9) ^ gmul(a2, 14) ^ gmul(a3, 11);
+          s[c * 4 + 3] = gmul(a0, 11) ^ gmul(a1, 13) ^ gmul(a2, 9) ^ gmul(a3, 14);
+        }
+      }
+    }
+    return s;
+  }
+  function aes(buf, mode, key, iv, encrypt) {
+    const data = toBytes(buf), keyBytes = toBytes(key);
+    if (![16, 24, 32].includes(keyBytes.length)) throw new Error('AES 密钥长度须为 16/24/32 字节');
+    const m = String(mode || 'aes-128-ecb').toLowerCase();
+    const rk = expandKey(keyBytes);
+    if (m.includes('ctr')) {
+      const counter = new Uint8Array(16);
+      counter.set(toBytes(iv).subarray(0, 16));
+      const out = new Uint8Array(data.length);
+      for (let off = 0; off < data.length; off += 16) {
+        const stream = encryptBlock(counter, rk);
+        const n = Math.min(16, data.length - off);
+        for (let i = 0; i < n; i++) out[off + i] = data[off + i] ^ stream[i];
+        for (let i = 15; i >= 0; i--) { counter[i] = (counter[i] + 1) & 255; if (counter[i]) break; }
+      }
+      return out;
+    }
+    const isCbc = m.includes('cbc');
+    if (!isCbc && !m.includes('ecb')) throw new Error('不支持的 AES 模式：' + mode);
+    let input = data;
+    if (encrypt) {
+      const pad = 16 - (data.length % 16);
+      input = new Uint8Array(data.length + pad);
+      input.set(data); input.fill(pad, data.length);
+    } else if (data.length % 16 !== 0) {
+      throw new Error('AES 密文长度须为 16 的倍数');
+    }
+    const out = new Uint8Array(input.length);
+    let prev = new Uint8Array(16);
+    if (isCbc) prev.set(toBytes(iv).subarray(0, 16));
+    for (let off = 0; off < input.length; off += 16) {
+      const block = input.subarray(off, off + 16);
+      if (encrypt) {
+        const x = new Uint8Array(16);
+        for (let i = 0; i < 16; i++) x[i] = block[i] ^ (isCbc ? prev[i] : 0);
+        const enc = encryptBlock(x, rk);
+        out.set(enc, off); prev = enc;
+      } else {
+        const dec = decryptBlock(block, rk);
+        for (let i = 0; i < 16; i++) out[off + i] = dec[i] ^ (isCbc ? prev[i] : 0);
+        prev = Uint8Array.from(block);
+      }
+    }
+    if (!encrypt && out.length) {
+      const pad = out[out.length - 1];
+      if (pad >= 1 && pad <= 16 && pad <= out.length) {
+        let ok = true;
+        for (let i = out.length - pad; i < out.length; i++) if (out[i] !== pad) { ok = false; break; }
+        if (ok) return out.subarray(0, out.length - pad);
+      }
+    }
+    return out;
+  }
+  /* ---- RSA PKCS#1 v1.5 ---- */
+  function readTlv(bytes, off) {
+    const tag = bytes[off];
+    let len = bytes[off + 1], pos = off + 2;
+    if (len & 0x80) {
+      const n = len & 0x7f; len = 0;
+      for (let i = 0; i < n; i++) len = len * 256 + bytes[pos++];
+    }
+    return { tag, start: pos, end: pos + len, next: pos + len };
+  }
+  function parseRsaPublicKey(key) {
+    let der;
+    if (typeof key === 'string') {
+      const b64 = key.replace(/-----BEGIN [^-]+-----/g, '').replace(/-----END [^-]+-----/g, '').replace(/\s+/g, '');
+      const bin = atob(b64);
+      der = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) der[i] = bin.charCodeAt(i);
+    } else {
+      der = toBytes(key);
+    }
+    const top = readTlv(der, 0);
+    if (top.tag !== 0x30) throw new Error('RSA 公钥格式不支持');
+    const first = readTlv(der, top.start);
+    let seqStart = top.start;
+    if (first.tag === 0x30) {
+      const bits = readTlv(der, first.next);
+      if (bits.tag !== 0x03) throw new Error('RSA 公钥格式不支持');
+      const inner = readTlv(der, bits.start + 1);
+      if (inner.tag !== 0x30) throw new Error('RSA 公钥格式不支持');
+      seqStart = inner.start;
+    }
+    const nTlv = readTlv(der, seqStart);
+    const eTlv = readTlv(der, nTlv.next);
+    if (nTlv.tag !== 0x02 || eTlv.tag !== 0x02) throw new Error('RSA 公钥格式不支持');
+    const toBig = (tlv) => {
+      let v = 0n;
+      for (let i = tlv.start; i < tlv.end; i++) v = (v << 8n) | BigInt(der[i]);
+      return v;
+    };
+    let nBytes = der.subarray(nTlv.start, nTlv.end);
+    while (nBytes.length > 1 && nBytes[0] === 0) nBytes = nBytes.subarray(1);
+    return { n: toBig(nTlv), e: toBig(eTlv), size: nBytes.length };
+  }
+  function rsaEncrypt(buf, key) {
+    const data = toBytes(buf);
+    const { n, e, size } = parseRsaPublicKey(key);
+    if (data.length > size - 11) throw new Error('RSA 明文过长');
+    const em = new Uint8Array(size);
+    em[1] = 2;
+    const psLen = size - data.length - 3;
+    let filled = 0;
+    while (filled < psLen) {
+      const rnd = crypto.getRandomValues(new Uint8Array(psLen - filled));
+      for (const b of rnd) if (b !== 0 && filled < psLen) em[2 + filled++] = b;
+    }
+    em[2 + psLen] = 0;
+    em.set(data, size - data.length);
+    let m = 0n;
+    for (const b of em) m = (m << 8n) | BigInt(b);
+    let result = 1n, base = m % n, expn = e;
+    while (expn > 0n) {
+      if (expn & 1n) result = (result * base) % n;
+      base = (base * base) % n;
+      expn >>= 1n;
+    }
+    const out = new Uint8Array(size);
+    for (let i = size - 1; i >= 0; i--) { out[i] = Number(result & 255n); result >>= 8n; }
+    return out;
+  }
+  return {
+    aesEncrypt: (buf, mode, key, iv) => aes(buf, mode, key, iv, true),
+    aesDecrypt: (buf, mode, key, iv) => aes(buf, mode, key, iv, false),
+    rsaEncrypt,
+  };
+}
+/* LX_CRYPTO_END */
+
+/* ================= 音源沙箱 =================
+   不透明源 iframe：sandbox="allow-scripts"（无 allow-same-origin）+ CSP 禁直连网络。
+   script-src 放行 unsafe-eval：引导代码靠 eval 执行送入的音源脚本，混淆脚本也常用 eval；
+   脚本本就在隔离区任意执行，放行 eval 不增加对主站的访问（无同源、connect-src 'none'）。
+   脚本代码经 postMessage 送入沙箱执行，永不经过网络；脚本的 lx.request
+   经 postMessage 桥回父页校验后走 Worker 代理。updateAlert 直接忽略。 */
+const SANDBOX_BOOTSTRAP = `<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'none'; img-src 'none'; media-src 'none'; style-src 'unsafe-inline'">
+</head><body><script>
+'use strict';
+const pendingHttp = new Map();
+const __lxCrypto = (__LX_CRYPTO_FN__)();
+let httpSeq = 0;
+let requestHandler = null;
+function post(msg) { parent.postMessage(msg, '*'); }
+const lx = {
+  EVENT_NAMES: { request: 'request', inited: 'inited', updateAlert: 'updateAlert' },
+  env: 'mobile',
+  version: '2.0.0',
+  on(name, handler) { if (name === 'request') requestHandler = handler; },
+  send(name, data) {
+    if (name === 'inited') post({ type: 'lx-inited', data: data || {} });
+    // updateAlert 等其余事件忽略（更新地址可能含 key，绝不展示/记录）
+  },
+  request(url, options, callback) {
+    if (typeof options === 'function') { callback = options; options = {}; }
+    const id = ++httpSeq;
+    pendingHttp.set(id, callback);
+    post({ type: 'lx-http', id, url: String(url), options: options || {} });
+  },
+  utils: {
+    buffer: {
+      from(data, encoding) {
+        if (typeof data === 'string') {
+          if (encoding === 'base64') { const bin = atob(data); const u = new Uint8Array(bin.length); for (let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); return u; }
+          if (encoding === 'hex') { const u = new Uint8Array(data.length/2); for (let i=0;i<u.length;i++) u[i]=parseInt(data.substr(i*2,2),16); return u; }
+          return new TextEncoder().encode(data);
+        }
+        return new Uint8Array(data);
+      },
+      bufToString(buf, encoding) {
+        const u = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+        if (encoding === 'base64') { let s=''; for (let i=0;i<u.length;i+=0x8000) s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000)); return btoa(s); }
+        if (encoding === 'hex') return [...u].map(b=>b.toString(16).padStart(2,'0')).join('');
+        return new TextDecoder().decode(u);
+      },
+    },
+    crypto: {
+      md5(str) { return __MD5_FN__(String(str)); },
+      aesEncrypt(buf, mode, key, iv) { return __lxCrypto.aesEncrypt(buf, mode, key, iv); },
+      aesDecrypt(buf, mode, key, iv) { return __lxCrypto.aesDecrypt(buf, mode, key, iv); },
+      rsaEncrypt(buf, key) { return __lxCrypto.rsaEncrypt(buf, key); },
+      randomBytes(len) { return crypto.getRandomValues(new Uint8Array(len)); },
+    },
+    zlib: {
+      inflate(buf, cb) {
+        try {
+          const ds = new DecompressionStream('deflate');
+          new Response(new Blob([buf]).stream().pipeThrough(ds)).arrayBuffer()
+            .then(ab => cb(null, new Uint8Array(ab))).catch(e => cb(e));
+        } catch (e) { cb(e); }
+      },
+      deflate(buf, cb) {
+        try {
+          const cs = new CompressionStream('deflate');
+          new Response(new Blob([buf]).stream().pipeThrough(cs)).arrayBuffer()
+            .then(ab => cb(null, new Uint8Array(ab))).catch(e => cb(e));
+        } catch (e) { cb(e); }
+      },
+    },
+  },
+};
+window.lx = lx;
+globalThis.lx = lx;
+window.addEventListener('message', async (ev) => {
+  const msg = ev.data || {};
+  if (msg.type === 'lx-load') {
+    try {
+      (0, eval)(msg.code);
+      post({ type: 'lx-loaded' });
+    } catch (e) {
+      post({ type: 'lx-load-error', error: String(e && e.message || e) });
+    }
+  } else if (msg.type === 'lx-http-result') {
+    const cb = pendingHttp.get(msg.id);
+    if (!cb) return;
+    pendingHttp.delete(msg.id);
+    if (msg.ok) cb(null, { statusCode: msg.statusCode, status: msg.statusCode, headers: msg.headers || {}, body: msg.body });
+    else cb(new Error(msg.error || '请求失败'));
+  } else if (msg.type === 'lx-request') {
+    if (!requestHandler) { post({ type: 'lx-result', id: msg.id, ok: false, error: '脚本未注册 request 处理器' }); return; }
+    try {
+      const data = await requestHandler({ action: msg.action, source: msg.source, info: msg.info });
+      post({ type: 'lx-result', id: msg.id, ok: true, data });
+    } catch (e) {
+      post({ type: 'lx-result', id: msg.id, ok: false, error: String(e && e.message || e) });
+    }
+  }
+});
+post({ type: 'lx-ready' });
+<\/script></body></html>`;
+
+class ScriptSandbox {
+  constructor(record) {
+    this.record = record;
+    this.sources = null;
+    this.initError = null;
+    this.seq = 0;
+    this.pending = new Map();
+    this.iframe = document.createElement('iframe');
+    this.iframe.setAttribute('sandbox', 'allow-scripts');
+    this.iframe.style.display = 'none';
+    this.readyPromise = new Promise((resolve) => { this._readyResolve = resolve; });
+    this.initPromise = new Promise((resolve) => { this._initResolve = resolve; });
+    this._onMessage = (ev) => {
+      if (ev.source !== this.iframe.contentWindow) return;
+      const msg = ev.data || {};
+      if (msg.type === 'lx-ready') {
+        this.iframe.contentWindow.postMessage({ type: 'lx-load', code: this.record.code }, '*');
+      } else if (msg.type === 'lx-inited') {
+        this.sources = (msg.data && msg.data.sources) || {};
+        this._initResolve(this.sources);
+        this._readyResolve(true);
+      } else if (msg.type === 'lx-load-error') {
+        this.initError = msg.error;
+        this._initResolve(null);
+        this._readyResolve(false);
+      } else if (msg.type === 'lx-http') {
+        this.handleHttp(msg);
+      } else if (msg.type === 'lx-result') {
+        const p = this.pending.get(msg.id);
+        if (p) { this.pending.delete(msg.id); msg.ok ? p.resolve(msg.data) : p.reject(new Error(msg.error || '解链失败')); }
+      }
+    };
+    window.addEventListener('message', this._onMessage);
+    this.iframe.srcdoc = SANDBOX_BOOTSTRAP
+      .replace('__MD5_FN__', '(' + md5.toString() + ')')
+      .replace('__LX_CRYPTO_FN__', '(' + createLxCrypto.toString() + ')');
+    document.body.appendChild(this.iframe);
+    setTimeout(() => { if (!this.sources && !this.initError) { this.initError = '初始化超时'; this._initResolve(null); this._readyResolve(false); } }, 15000);
+  }
+  async handleHttp(msg) {
+    const reply = (payload) => this.iframe.contentWindow && this.iframe.contentWindow.postMessage({ type: 'lx-http-result', id: msg.id, ...payload }, '*');
+    try {
+      const opts = msg.options || {};
+      const headers = { ...(opts.headers || {}) };
+      let body = opts.body;
+      if (opts.form && typeof opts.form === 'object') {
+        body = Object.entries(opts.form).map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(v)).join('&');
+        if (!Object.keys(headers).some((k) => k.toLowerCase() === 'content-type')) headers['Content-Type'] = 'application/x-www-form-urlencoded';
+      } else if (body != null && typeof body === 'object') {
+        body = JSON.stringify(body);
+        if (!Object.keys(headers).some((k) => k.toLowerCase() === 'content-type')) headers['Content-Type'] = 'application/json';
+      }
+      const resp = await proxyFetch(msg.url, { method: (opts.method || 'GET').toUpperCase(), headers, body });
+      const text = await resp.text();
+      let parsed = text;
+      try { parsed = JSON.parse(text); } catch {}
+      const respHeaders = {};
+      resp.headers.forEach((v, k) => { respHeaders[k] = v; });
+      reply({ ok: true, statusCode: resp.status, headers: respHeaders, body: parsed });
+    } catch (e) {
+      reply({ ok: false, error: String(e && e.message || e) });
+    }
+  }
+  async request(action, source, info, timeoutMs = 25000) {
+    await this.readyPromise;
+    if (!this.sources) throw new Error('音源未就绪：' + (this.initError || '初始化失败'));
+    const id = ++this.seq;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { this.pending.delete(id); reject(new Error('解链超时')); }, timeoutMs);
+      this.pending.set(id, {
+        resolve: (v) => { clearTimeout(timer); resolve(v); },
+        reject: (e) => { clearTimeout(timer); reject(e); },
+      });
+      this.iframe.contentWindow.postMessage({ type: 'lx-request', id, action, source, info }, '*');
+    });
+  }
+  destroy() {
+    window.removeEventListener('message', this._onMessage);
+    this.iframe.remove();
+  }
+}
+
+const sandboxes = new Map(); // scriptId -> ScriptSandbox
+async function ensureSandbox(record) {
+  let sb = sandboxes.get(record.id);
+  if (!sb) { sb = new ScriptSandbox(record); sandboxes.set(record.id, sb); }
+  await sb.readyPromise;
+  return sb;
+}
+function parseScriptMeta(code) {
+  const meta = {};
+  const head = code.slice(0, 3000);
+  for (const key of ['name', 'description', 'version', 'author']) {
+    const m = head.match(new RegExp('@' + key + '\\s+([^\\n\\r*]+)'));
+    if (m) meta[key] = m[1].trim();
+  }
+  return meta;
+}
+
+/* 解链：按启用顺序逐脚本、按音质从高到低尝试（默认最高、失败降级） */
+async function resolveTrack(track, opts = {}) {
+  const scripts = (await repo.list('scripts')).filter((s) => s.enabled).sort((a, b) => (a.order || 0) - (b.order || 0));
+  if (!scripts.length) throw new Error('还没有启用任何音源脚本，请先到「音源」页导入');
+  const errors = [];
+  for (const record of scripts) {
+    // 自检判定该音源此平台接口失效则跳过（各音源独立判定，其他音源仍尝试）
+    if (record.health && record.health.platforms && record.health.platforms[track.platform]
+        && record.health.platforms[track.platform].ok === false) {
+      errors.push(record.name + '：' + (PLATFORMS[track.platform] || track.platform) + '接口已屏蔽（自检失效）');
+      continue;
+    }
+    const sb = await ensureSandbox(record);
+    if (!sb.sources) { errors.push(record.name + '：' + (sb.initError || '初始化失败')); continue; }
+    const srcInfo = sb.sources[track.platform];
+    if (!srcInfo) continue;
+    let qualitys = [...(srcInfo.qualitys || ['128k'])].sort((a, b) => qRank(a) - qRank(b));
+    if (opts.maxQuality) qualitys = qualitys.filter((q) => qRank(q) >= qRank(opts.maxQuality));
+    for (const quality of qualitys) {
+      try {
+        const url = await sb.request('musicUrl', track.platform, { type: quality, musicInfo: track.raw });
+        if (typeof url === 'string' && /^https?:\/\//.test(url)) {
+          return { url, quality, scriptName: record.name };
+        }
+        errors.push(`${record.name}/${quality}：返回的不是直链`);
+      } catch (e) {
+        errors.push(`${record.name}/${quality}：${e.message}`);
+      }
+    }
+  }
+  throw new Error('解链失败。' + errors.slice(0, 4).join('；'));
+}
+
+
+/* ================= 下载：全平台全接口并发测最高音质 =================
+   点下载后先在五平台匹配同一首歌，再对每个候选平台×每个启用音源接口
+   8 路并发逐音质档试解链+拉流校验；最高音质优先，同档文件大者胜。 */
+let downloading = false;
+function normSongText(s) {
+  return String(s || '').toLowerCase()
+    .replace(/[\s\-_/\\|·・:：,，.。!！?？'’"“”()（）\[\]【】]/g, '');
+}
+function intervalSeconds(v) {
+  const m = String(v || '').match(/^(\d+):(\d{1,2})$/);
+  return m ? parseInt(m[1]) * 60 + parseInt(m[2]) : null;
+}
+function matchScore(origin, cand) {
+  const on = normSongText(origin.name), cn = normSongText(cand.name);
+  const os = normSongText(origin.singer), cs = normSongText(cand.singer);
+  if (!on || !cn || !(on === cn || on.includes(cn) || cn.includes(on))) return -1;
+  let score = on === cn ? 50 : 30;
+  if (os && cs) {
+    const parts = String(origin.singer).split(/[&/、,，]/).map(normSongText).filter(Boolean);
+    if (os === cs || os.includes(cs) || cs.includes(os)) score += 30;
+    else if (parts.some((x) => cs.includes(x))) score += 20;
+    else return -1; // 歌手对不上是翻唱/同名歌，不拿来下载
+  }
+  const od = intervalSeconds(origin.interval), cd = intervalSeconds(cand.interval);
+  if (od != null && cd != null) {
+    const diff = Math.abs(od - cd);
+    if (diff <= 3) score += 20;
+    else if (diff <= 10) score += 10;
+    else if (diff > 30) score -= 25;
+  }
+  if (origin.albumName && cand.albumName && normSongText(origin.albumName) === normSongText(cand.albumName)) score += 5;
+  return score;
+}
+async function findCrossPlatformTracks(track) {
+  const candidates = new Map([[track.platform, track]]);
+  const keyword = `${track.name} ${String(track.singer || '').split(/[&/、,，]/)[0]}`.trim();
+  await Promise.all(SEARCH_PLATFORMS.filter((p) => p !== track.platform).map(async (p) => {
+    try {
+      const { list } = await searchSDK[p](keyword, 1, 10);
+      let best = null, bestScore = 59; // 至少歌名对上且歌手/时长有佐证
+      for (const item of list) {
+        const cand = trackFromSearch(item);
+        const score = matchScore(track, cand);
+        if (score > bestScore) { bestScore = score; best = cand; }
+      }
+      if (best) candidates.set(p, best);
+    } catch {}
+  }));
+  return candidates;
+}
+function downloadExt(best) {
+  const ct = (best.contentType || '').toLowerCase();
+  if (ct.includes('flac')) return 'flac';
+  if (ct.includes('mp4') || ct.includes('m4a') || ct.includes('aac')) return 'm4a';
+  if (ct.includes('ogg')) return 'ogg';
+  if (ct.includes('wav')) return 'wav';
+  const m = String(best.url).split('?')[0].match(/\.(flac|mp3|m4a|aac|ogg|wav|ape)$/i);
+  if (m) return m[1].toLowerCase();
+  return ['128k', '192k', '320k'].includes(best.quality) ? 'mp3' : 'flac';
+}
+async function downloadTrack(track, btn) {
+  if (downloading) return toast('正在检测下载，请稍等');
+  const scripts = (await repo.list('scripts')).filter((s) => s.enabled).sort((a, b) => (a.order || 0) - (b.order || 0));
+  if (!scripts.length) return toast('还没有启用任何音源脚本，请先到「音源」页导入', 4500);
+  downloading = true;
+  const oldText = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '检测中…'; }
+  try {
+    toast(`全平台全接口并发检测「${track.name}」最高音质…`, 6000);
+    const candidates = await findCrossPlatformTracks(track);
+    const sandboxes = await Promise.all(scripts.map((r) => ensureSandbox(r)));
+    const tasks = [];
+    scripts.forEach((record, i) => {
+      const sb = sandboxes[i];
+      if (!sb.sources) return;
+      for (const [platform, cand] of candidates) {
+        const srcInfo = sb.sources[platform];
+        if (!srcInfo) continue;
+        if (record.health && record.health.platforms && record.health.platforms[platform]
+            && record.health.platforms[platform].ok === false) continue; // 已屏蔽接口不测
+        tasks.push({ record, sb, platform, cand, qualitys: srcInfo.qualitys || ['128k'] });
+      }
+    });
+    if (!tasks.length) throw new Error('没有可用的音源接口（可能都被自检屏蔽了）');
+    const results = [];
+    let next = 0, done = 0;
+    async function probe(task) {
+      const qualitys = [...task.qualitys].sort((a, b) => qRank(a) - qRank(b));
+      for (const quality of qualitys) {
+        try {
+          const url = await task.sb.request('musicUrl', task.platform, { type: quality, musicInfo: task.cand.raw }, 30000);
+          if (typeof url !== 'string' || !/^https?:\/\//.test(url)) continue;
+          const check = await rangeCheck(url);
+          if (check.ok) {
+            results.push({
+              url, quality, size: check.size || 0, contentType: check.contentType, ms: check.ms,
+              platform: task.platform, scriptName: task.record.name, cand: task.cand,
+            });
+            return; // 该接口已拿到它能给的最高档
+          }
+        } catch {}
+      }
+    }
+    async function worker() {
+      while (next < tasks.length) {
+        const task = tasks[next++];
+        await probe(task);
+        done++;
+        if (btn) btn.textContent = `检测 ${done}/${tasks.length}`;
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(8, tasks.length) }, () => worker()));
+    if (!results.length) throw new Error('全平台全接口都没解出可下载的直链');
+    results.sort((a, b) => qRank(a.quality) - qRank(b.quality) || b.size - a.size || a.ms - b.ms);
+    const best = results[0];
+    const sizeText = best.size ? ` · ${(best.size / 1048576).toFixed(1)}MB` : '';
+    const filename = `${track.singer} - ${track.name} [${QUALITY_LABEL[best.quality] || best.quality}].${downloadExt(best)}`
+      .replace(/[\\/:*?"<>|]/g, '_');
+    const resp = await fetch('/api/stream-token', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: best.url, filename }),
+    });
+    const data = await resp.json();
+    if (!data.ok) throw new Error(data.error || '下载令牌获取失败');
+    const a = document.createElement('a');
+    a.href = data.path;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    toast(`已选 ${PLATFORMS[best.platform] || best.platform} · ${best.scriptName} · ${QUALITY_LABEL[best.quality] || best.quality}${sizeText}，开始下载`, 6000);
+  } catch (e) {
+    toast('下载失败：' + e.message, 6000);
+  } finally {
+    downloading = false;
+    if (btn) { btn.disabled = false; btn.textContent = oldText || '下载'; }
+  }
+}
+$('#btnDownload').onclick = () => {
+  if (!player.current) return toast('先播放一首歌，或在列表里点下载');
+  downloadTrack(player.current, $('#btnDownload'));
+};
+
+/* ================= 歌词（尽力而为，失败显示无歌词） ================= */
+async function fetchLyric(track) {
+  const p = track.platform;
+  try {
+    if (p === 'wy') {
+      const body = await eapiRequest('/api/song/lyric/v1', { id: track.songmid, cp: false, tv: 0, lv: 0, rv: 0, kv: 0, yv: 0, ytv: 0, yrv: 0 });
+      return (body && body.lrc && body.lrc.lyric) || '';
+    }
+    if (p === 'kw') {
+      const params = `user=12345,web,web,web&requester=localhost&req=1&rid=MUSIC_${track.songmid}`;
+      const key = 'yeelion'; const out = new Uint8Array(params.length);
+      for (let i = 0; i < params.length; i++) out[i] = key.charCodeAt(i % key.length) ^ params.charCodeAt(i);
+      let bin = ''; out.forEach((b) => bin += String.fromCharCode(b));
+      const resp = await proxyFetch('http://newlyric.kuwo.cn/newlyric.lrc?' + btoa(bin));
+      const text = await resp.text();
+      return text.includes('[') ? text : '';
+    }
+    if (p === 'kg') {
+      const hash = track.raw.hash;
+      if (!hash) return '';
+      const s = await proxyJSON(`http://lyrics.kugou.com/search?ver=1&man=yes&client=pc&keyword=${encodeURIComponent(track.name)}&hash=${hash}&timelength=0&lrctxt=1`);
+      const cand = s.body && s.body.candidates && s.body.candidates[0];
+      if (!cand) return '';
+      const d = await proxyJSON(`http://lyrics.kugou.com/download?ver=1&client=pc&id=${cand.id}&accesskey=${cand.accesskey}&fmt=lrc&charset=utf8`);
+      if (d.body && d.body.content) return decodeURIComponent(escape(atob(d.body.content)));
+      return '';
+    }
+    if (p === 'tx') {
+      const payload = { comm: { ct: 19, cv: 1873, uin: '0' }, req: { method: 'GetPlayLyricInfo', module: 'music.musichallSong.PlayLyricInfo',
+        param: { format: 'json', crypt: 0, ct: 19, cv: 1873, interval: 0, lrc_t: 0, qrc: 0, qrc_t: 0, roma: 0, roma_t: 0, songID: track.raw.songId || 0, trans: 0, trans_t: 0, type: -1 } } };
+      const sign = await zzcSign(JSON.stringify(payload));
+      const { body } = await proxyJSON(`https://u.y.qq.com/cgi-bin/musics.fcg?sign=${sign}`, {
+        method: 'POST', headers: { 'User-Agent': 'QQMusic 14090508(android 12)', Referer: 'https://y.qq.com/', 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const lrc = body && body.req && body.req.data && body.req.data.lyric;
+      if (!lrc || lrc.startsWith('789C')) return '';
+      return lrc;
+    }
+    if (p === 'mg') {
+      if (track.raw.lrcUrl) {
+        const resp = await proxyFetch(track.raw.lrcUrl);
+        const text = await resp.text();
+        if (text.includes('[')) return text;
+      }
+      const { body } = await proxyJSON(`https://music.migu.cn/v3/api/music/audioPlayer/getLyric?copyrightId=${track.raw.copyrightId}`, {
+        headers: { Referer: 'https://music.migu.cn/v3/music/player/audio?from=migu' },
+      });
+      return (body && (body.lyric || (body.data && body.data.lyric))) || '';
+    }
+  } catch {}
+  return '';
+}
+function parseLrc(text) {
+  const lines = [];
+  for (const raw of String(text || '').split(/\r?\n/)) {
+    const times = [...raw.matchAll(/\[(\d{1,2}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g)];
+    if (!times.length) continue;
+    const txt = raw.replace(/\[[^\]]*\]/g, '').trim();
+    for (const m of times) {
+      const t = parseInt(m[1]) * 60 + parseInt(m[2]) + (m[3] ? parseInt(m[3].padEnd(3, '0')) / 1000 : 0);
+      lines.push({ t, txt });
+    }
+  }
+  return lines.sort((a, b) => a.t - b.t);
+}
+
+/* ================= 播放器 ================= */
+const audio = $('#audio');
+const player = {
+  queue: [], index: -1, mode: 'order', // order | random | single
+  current: null, quality: '', scriptName: '', directTried: false, resolvedUrl: '',
+  lyricLines: [], lyricIdx: -1,
+};
+async function playTrack(track, queue, index) {
+  if (queue) { player.queue = queue; player.index = index; }
+  player.current = track;
+  player.directTried = false;
+  $('#pName').textContent = track.name;
+  $('#pSub').textContent = `${track.singer} · ${PLATFORMS[track.platform] || track.platform} · 解析中…`;
+  $('#pCover').src = track.img || '';
+  highlightPlaying();
+  loadLyric(track);
+  try {
+    const { url, quality, scriptName } = await resolveTrack(track);
+    player.quality = quality; player.scriptName = scriptName; player.resolvedUrl = url;
+    $('#pSub').textContent = `${track.singer} · ${PLATFORMS[track.platform] || track.platform} · ${QUALITY_LABEL[quality] || quality} · ${scriptName}`;
+    await setAudioSource(url);
+    addHistory(track);
+    updateMediaSession(track);
+  } catch (e) {
+    $('#pSub').textContent = track.singer + ' · ' + e.message;
+    toast(e.message, 5000);
+  }
+}
+async function setAudioSource(url) {
+  // https 直链优先直连（省代理额度），失败回落代理；http 因混合内容直接走代理
+  if (url.startsWith('https://') && !player.directTried) {
+    player.directTried = true;
+    audio.src = url;
+  } else {
+    const resp = await fetch('/api/stream-token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) });
+    const data = await resp.json();
+    if (!data.ok) throw new Error(data.error || '代理令牌获取失败');
+    audio.src = data.path;
+  }
+  await audio.play().catch(() => {});
+}
+audio.addEventListener('error', async () => {
+  if (player.current && player.resolvedUrl && audio.src === player.resolvedUrl) {
+    toast('直连失败，切换代理播放');
+    try { await setAudioSource(player.resolvedUrl); } catch (e) { toast(e.message); }
+  }
+});
+audio.addEventListener('ended', () => {
+  if (player.mode === 'single') { audio.currentTime = 0; audio.play(); }
+  else playNext(1);
+});
+function playNext(dir) {
+  if (!player.queue.length) return;
+  let idx;
+  if (player.mode === 'random') idx = Math.floor(Math.random() * player.queue.length);
+  else idx = (player.index + dir + player.queue.length) % player.queue.length;
+  player.index = idx;
+  playTrack(player.queue[idx]);
+}
+$('#btnPlay').onclick = () => {
+  if (!player.current) return;
+  if (audio.paused) audio.play(); else audio.pause();
+};
+$('#btnNext').onclick = () => playNext(1);
+$('#btnPrev').onclick = () => playNext(-1);
+$('#btnMode').onclick = () => {
+  const modes = [['order', '顺序'], ['random', '随机'], ['single', '单曲']];
+  const i = modes.findIndex((m) => m[0] === player.mode);
+  const [mode, label] = modes[(i + 1) % modes.length];
+  player.mode = mode; $('#btnMode').textContent = label;
+};
+audio.addEventListener('play', () => $('#btnPlay').textContent = '⏸');
+audio.addEventListener('pause', () => $('#btnPlay').textContent = '▶');
+audio.addEventListener('timeupdate', () => {
+  if (audio.duration) {
+    $('#progress').value = Math.floor(audio.currentTime / audio.duration * 1000);
+    $('#timeCur').textContent = fmtTime(audio.currentTime);
+    $('#timeDur').textContent = fmtTime(audio.duration);
+  }
+  updateLyricHighlight();
+});
+$('#progress').addEventListener('input', (e) => {
+  if (audio.duration) audio.currentTime = e.target.value / 1000 * audio.duration;
+});
+$('#vol').addEventListener('input', (e) => audio.volume = e.target.value / 100);
+audio.volume = 0.9;
+function updateMediaSession(track) {
+  if (!('mediaSession' in navigator)) return;
+  navigator.mediaSession.metadata = new MediaMetadata({
+    title: track.name, artist: track.singer, album: track.albumName || '',
+    artwork: track.img ? [{ src: track.img, sizes: '500x500' }] : [],
+  });
+  navigator.mediaSession.setActionHandler('play', () => audio.play());
+  navigator.mediaSession.setActionHandler('pause', () => audio.pause());
+  navigator.mediaSession.setActionHandler('previoustrack', () => playNext(-1));
+  navigator.mediaSession.setActionHandler('nexttrack', () => playNext(1));
+}
+async function loadLyric(track) {
+  player.lyricLines = []; player.lyricIdx = -1;
+  $('#lyricBox').innerHTML = '<span class="muted">歌词加载中…</span>';
+  const text = await fetchLyric(track);
+  if (player.current !== track) return;
+  player.lyricLines = parseLrc(text);
+  $('#lyricBox').innerHTML = player.lyricLines.length
+    ? player.lyricLines.map((l, i) => `<div data-i="${i}">${esc(l.txt) || '&nbsp;'}</div>`).join('')
+    : '<span class="muted">暂无歌词</span>';
+}
+function updateLyricHighlight() {
+  if (!player.lyricLines.length || $('#lyricCard').style.display === 'none') return;
+  const t = audio.currentTime;
+  let idx = -1;
+  for (let i = 0; i < player.lyricLines.length; i++) { if (player.lyricLines[i].t <= t) idx = i; else break; }
+  if (idx === player.lyricIdx) return;
+  player.lyricIdx = idx;
+  $$('#lyricBox div').forEach((el) => el.classList.toggle('cur', parseInt(el.dataset.i) === idx));
+  const cur = $('#lyricBox .cur');
+  if (cur) cur.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+$('#btnLyric').onclick = () => {
+  const card = $('#lyricCard');
+  card.style.display = card.style.display === 'none' ? 'block' : 'none';
+  if (card.style.display === 'block') card.scrollIntoView({ behavior: 'smooth' });
+};
+async function addHistory(track) {
+  const list = await repo.list('history');
+  const exist = list.find((h) => trackKey(h.track) === trackKey(track));
+  if (exist) { exist.playedAt = Date.now(); await repo.put('history', exist); }
+  else await repo.put('history', { id: uuid(), track, playedAt: Date.now() });
+  const all = (await repo.list('history')).sort((a, b) => b.playedAt - a.playedAt);
+  for (const extra of all.slice(200)) await repo.hardRemove('history', extra.id);
+}
+
+/* ================= 列表渲染 ================= */
+let currentSearch = { platform: 'all', keyword: '', results: {} };
+function songRow(track, queue, index, extraActs = '') {
+  const q = (track.types || []).slice().sort((a, b) => qRank(a) - qRank(b))[0];
+  return `<div class="song" data-key="${esc(trackKey(track))}">
+    <img src="${esc(track.img || '')}" loading="lazy" onerror="this.style.visibility='hidden'">
+    <div class="meta">
+      <div class="name">${esc(track.name)}</div>
+      <div class="sub"><span class="badge plat">${esc(PLATFORMS[track.platform] || track.platform)}</span>${q ? `<span class="badge hi">${esc(QUALITY_LABEL[q] || q)}</span>` : ''}${esc(track.singer)}${track.albumName ? ' · ' + esc(track.albumName) : ''}${track.interval ? ' · ' + esc(track.interval) : ''}</div>
+    </div>
+    <div class="acts">
+      <button class="small act-play" data-i="${index}">播放</button>
+      <button class="small act-fav" data-i="${index}">收藏</button>
+      <button class="small act-add" data-i="${index}">歌单</button>
+      <button class="small act-download" data-i="${index}">下载</button>
+      ${extraActs}
+    </div>
+  </div>`;
+}
+function bindSongActs(container, tracks) {
+  container.querySelectorAll('.act-play').forEach((b) => b.onclick = () => playTrack(tracks[+b.dataset.i], tracks, +b.dataset.i));
+  container.querySelectorAll('.act-fav').forEach((b) => b.onclick = () => toggleFavorite(tracks[+b.dataset.i]));
+  container.querySelectorAll('.act-add').forEach((b) => b.onclick = () => pickPlaylist(tracks[+b.dataset.i]));
+  container.querySelectorAll('.act-download').forEach((b) => b.onclick = () => downloadTrack(tracks[+b.dataset.i], b));
+}
+function highlightPlaying() {
+  $$('.song').forEach((el) => el.classList.toggle('playing', !!player.current && el.dataset.key === trackKey(player.current)));
+}
+async function toggleFavorite(track) {
+  const favs = await repo.list('favorites');
+  const exist = favs.find((f) => trackKey(f.track) === trackKey(track));
+  if (exist) { await repo.remove('favorites', exist.id); toast('已取消收藏'); }
+  else { await repo.put('favorites', { id: uuid(), track, addedAt: Date.now() }); toast('已收藏'); }
+  renderFavorites();
+}
+async function renderFavorites() {
+  const favs = (await repo.list('favorites')).sort((a, b) => b.addedAt - a.addedAt);
+  const tracks = favs.map((f) => f.track);
+  $('#favList').innerHTML = tracks.length
+    ? tracks.map((t, i) => songRow(t, tracks, i)).join('')
+    : '<div class="empty">还没有收藏，搜索后点「收藏」添加</div>';
+  bindSongActs($('#favList'), tracks);
+  highlightPlaying();
+}
+async function renderHistory() {
+  const hist = (await repo.list('history')).sort((a, b) => b.playedAt - a.playedAt);
+  const tracks = hist.map((h) => h.track);
+  $('#historyList').innerHTML = tracks.length
+    ? tracks.map((t, i) => songRow(t, tracks, i)).join('')
+    : '<div class="empty">还没有播放历史</div>';
+  bindSongActs($('#historyList'), tracks);
+  highlightPlaying();
+}
+async function renderPlaylists() {
+  const pls = (await repo.list('playlists')).sort((a, b) => a.createdAt - b.createdAt);
+  $('#playlistList').innerHTML = pls.length ? pls.map((p) => `
+    <div class="card" style="display:flex;gap:10px;align-items:center">
+      <div style="flex:1"><strong>${esc(p.name)}</strong> <span class="muted">${(p.tracks || []).length} 首</span></div>
+      <button class="small" data-open="${p.id}">打开</button>
+      <button class="small" data-playall="${p.id}">播放全部</button>
+      <button class="small" data-del="${p.id}">删除</button>
+    </div>`).join('') : '<div class="empty">还没有歌单</div>';
+  $('#playlistList').querySelectorAll('[data-open]').forEach((b) => b.onclick = () => renderPlaylistDetail(b.dataset.open));
+  $('#playlistList').querySelectorAll('[data-playall]').forEach((b) => b.onclick = async () => {
+    const p = await repo.get('playlists', b.dataset.playall);
+    if (p && p.tracks.length) playTrack(p.tracks[0], p.tracks, 0);
+  });
+  $('#playlistList').querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => {
+    if (!confirm('删除这个歌单？')) return;
+    await repo.remove('playlists', b.dataset.del);
+    $('#playlistDetail').innerHTML = '';
+    renderPlaylists();
+  });
+}
+async function renderPlaylistDetail(id) {
+  const p = await repo.get('playlists', id);
+  if (!p) return;
+  const tracks = p.tracks || [];
+  $('#playlistDetail').innerHTML = `<div class="card"><h3>${esc(p.name)}</h3>` +
+    (tracks.length ? tracks.map((t, i) => songRow(t, tracks, i, `<button class="small act-remove" data-i="${i}">移除</button>`)).join('') : '<div class="empty">歌单是空的</div>') + '</div>';
+  bindSongActs($('#playlistDetail'), tracks);
+  $('#playlistDetail').querySelectorAll('.act-remove').forEach((b) => b.onclick = async () => {
+    p.tracks.splice(+b.dataset.i, 1);
+    await repo.put('playlists', p);
+    renderPlaylistDetail(id); renderPlaylists();
+  });
+  highlightPlaying();
+}
+$('#createPlaylistBtn').onclick = async () => {
+  const name = $('#newPlaylistName').value.trim();
+  if (!name) return toast('先输入歌单名称');
+  await repo.put('playlists', { id: uuid(), name, tracks: [], createdAt: Date.now() });
+  $('#newPlaylistName').value = '';
+  renderPlaylists();
+};
+async function pickPlaylist(track) {
+  const pls = await repo.list('playlists');
+  if (!pls.length) return toast('先到「歌单」页新建一个歌单');
+  $('#playlistPickList').innerHTML = pls.map((p) =>
+    `<div class="script-item"><div class="meta">${esc(p.name)} <span class="muted">${(p.tracks||[]).length} 首</span></div><button class="small" data-pick="${p.id}">加入</button></div>`).join('');
+  $('#playlistModal').style.display = 'flex';
+  $('#playlistPickList').querySelectorAll('[data-pick]').forEach((b) => b.onclick = async () => {
+    const p = await repo.get('playlists', b.dataset.pick);
+    if (p.tracks.some((t) => trackKey(t) === trackKey(track))) toast('歌单里已经有这首了');
+    else { p.tracks.push(track); await repo.put('playlists', p); toast('已加入「' + p.name + '」'); }
+    $('#playlistModal').style.display = 'none';
+    renderPlaylists();
+  });
+}
+$('#playlistPickCancel').onclick = () => $('#playlistModal').style.display = 'none';
+
+/* ================= 搜索 UI ================= */
+const SEARCH_PLATFORMS = ['kw', 'kg', 'wy', 'tx', 'mg'];
+/* 接口屏蔽：每个音源独立判定（health 存脚本记录里）。
+   某平台只有在所有启用音源都已自检、且没有一个音源该平台可用时才屏蔽；
+   有未检音源或无测试歌（ok=null）时不屏蔽，避免误伤。 */
+let healthScripts = []; // 启用中的音源（含 health），供同步渲染用
+async function refreshHealthCache() {
+  healthScripts = (await repo.list('scripts')).filter((s) => s.enabled);
+}
+function blockedPlatforms() {
+  const blocked = new Set();
+  if (!healthScripts.length) return blocked;
+  if (healthScripts.some((s) => !s.health)) return blocked; // 有音源未检，不屏蔽
+  for (const p of SEARCH_PLATFORMS) {
+    const verdicts = healthScripts.map((s) => {
+      if (s.health.initError) return false;
+      const cell = s.health.platforms && s.health.platforms[p];
+      return cell ? cell.ok : false; // 已检但不支持此平台 = 不可用；ok=null 为无测试歌未判定
+    });
+    if (!verdicts.some((v) => v === true) && !verdicts.some((v) => v === null)) blocked.add(p);
+  }
+  return blocked;
+}
+async function applyHealthToSearch() {
+  await refreshHealthCache();
+  renderPlatTabs();
+  if (currentSearch.keyword) doSearch();
+}
+function renderPlatTabs() {
+  const blocked = blockedPlatforms();
+  if (blocked.has(currentSearch.platform)) currentSearch.platform = 'all';
+  const tabs = [['all', '全部'], ...SEARCH_PLATFORMS.filter((p) => !blocked.has(p)).map((p) => [p, PLATFORMS[p]])];
+  $('#platTabs').innerHTML = tabs.map(([p, label]) =>
+    `<button data-plat="${p}" class="${currentSearch.platform === p ? 'active' : ''}">${label}</button>`).join('');
+  $('#platTabs').querySelectorAll('button').forEach((b) => b.onclick = () => {
+    currentSearch.platform = b.dataset.plat;
+    renderPlatTabs();
+    if (currentSearch.keyword) doSearch();
+  });
+}
+async function doSearch() {
+  const keyword = $('#searchInput').value.trim();
+  if (!keyword) return;
+  currentSearch.keyword = keyword;
+  await refreshHealthCache();
+  const blocked = blockedPlatforms();
+  const plats = (currentSearch.platform === 'all' ? SEARCH_PLATFORMS : [currentSearch.platform])
+    .filter((p) => !blocked.has(p));
+  $('#searchResult').innerHTML = '<div class="empty">搜索中…</div>';
+  const results = await Promise.all(plats.map(async (p) => {
+    try { const r = await searchSDK[p](keyword, 1, 30); return { p, list: r.list, error: null }; }
+    catch (e) { return { p, list: [], error: e.message }; }
+  }));
+  const tracks = [];
+  let html = '';
+  if (blocked.size) {
+    html += `<p class="muted" style="padding:6px 10px">已屏蔽失效接口：${[...blocked].map((p) => PLATFORMS[p]).join('、')}（自检判定无可用音源，重新自检通过后自动恢复）</p>`;
+  }
+  for (const { p, list, error } of results) {
+    if (error) html += `<p class="muted" style="padding:6px 10px"><span class="badge plat">${PLATFORMS[p]}</span> <span class="bad">${esc(error)}</span></p>`;
+    else if (!list.length) html += `<p class="muted" style="padding:6px 10px"><span class="badge plat">${PLATFORMS[p]}</span> 无结果</p>`;
+    for (const item of list) {
+      const track = trackFromSearch(item);
+      html += songRow(track, null, tracks.length);
+      tracks.push(track);
+    }
+  }
+  $('#searchResult').innerHTML = html || '<div class="empty">没有搜到结果</div>';
+  bindSongActs($('#searchResult'), tracks);
+  highlightPlaying();
+}
+$('#searchBtn').onclick = doSearch;
+$('#searchInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') doSearch(); });
+
+/* ================= 音源管理 UI ================= */
+async function importScript(code, fallbackName) {
+  code = String(code || '').trim();
+  if (!code) return toast('脚本内容为空');
+  const meta = parseScriptMeta(code);
+  const scripts = await repo.list('scripts');
+  const record = {
+    id: uuid(), name: meta.name || fallbackName || '未命名音源',
+    version: meta.version || '', author: meta.author || '', description: meta.description || '',
+    code, enabled: true, order: scripts.length, addedAt: Date.now(),
+  };
+  await repo.put('scripts', record);
+  const sb = await ensureSandbox(record);
+  if (sb.sources) {
+    const plats = Object.keys(sb.sources).map((p) => PLATFORMS[p] || p).join('/');
+    toast(`已导入「${record.name}」，支持平台：${plats}，开始自动自检…`, 4500);
+  } else {
+    toast(`已导入「${record.name}」，但初始化失败：${sb.initError || '未知错误'}`, 6000);
+  }
+  renderScripts();
+  await applyHealthToSearch();
+  queueSelftest([record], { auto: true }); // 导入后自动自检，失效接口自动屏蔽
+}
+async function renderScripts() {
+  const scripts = (await repo.list('scripts')).sort((a, b) => (a.order || 0) - (b.order || 0));
+  const enabled = scripts.filter((s) => s.enabled);
+  $('#scriptStatus').textContent = scripts.length ? `音源 ${enabled.length}/${scripts.length} 启用` : '未导入音源';
+  if (!scripts.length) { $('#scriptList').innerHTML = '<div class="empty">还没有导入音源脚本</div>'; return; }
+  $('#scriptList').innerHTML = scripts.map((s) => {
+    const sb = sandboxes.get(s.id);
+    const healthBadge = (p) => {
+      const cell = s.health && s.health.platforms && s.health.platforms[p];
+      if (!s.health) return '·未检';
+      if (s.health.initError) return '·<span class="bad">已屏蔽</span>';
+      if (!cell) return '·不支持';
+      if (cell.ok === true) return '·<span class="ok">可用</span>';
+      if (cell.ok === false) return '·<span class="bad">已屏蔽</span>';
+      return '·未判定';
+    };
+    const status = !s.enabled ? '<span class="muted">已停用</span>'
+      : sb && sb.sources ? `<span class="ok">就绪</span> <span class="muted">${Object.entries(sb.sources).map(([p, v]) => (PLATFORMS[p] || p) + '·' + (QUALITY_LABEL[[...(v.qualitys || [])].sort((a, b) => qRank(a) - qRank(b))[0]] || '') + healthBadge(p)).join(' ')}</span>`
+      : sb && sb.initError ? `<span class="bad">初始化失败：${esc(sb.initError)}</span>`
+      : '<span class="muted">初始化中…</span>';
+    return `<div class="script-item">
+      <label class="switch"><input type="checkbox" data-toggle="${s.id}" ${s.enabled ? 'checked' : ''}><span></span></label>
+      <div class="meta">
+        <div>${esc(s.name)} ${s.version ? '<span class="badge">v' + esc(s.version) + '</span>' : ''}</div>
+        <div class="muted">${status}</div>
+      </div>
+      <button class="small" data-up="${s.id}">↑</button>
+      <button class="small" data-down="${s.id}">↓</button>
+      <button class="small" data-del="${s.id}">删除</button>
+    </div>`;
+  }).join('');
+  $('#scriptList').querySelectorAll('[data-toggle]').forEach((el) => el.onchange = async () => {
+    const rec = await repo.get('scripts', el.dataset.toggle);
+    rec.enabled = el.checked;
+    await repo.put('scripts', rec);
+    if (rec.enabled) await ensureSandbox(rec);
+    renderScripts();
+    await applyHealthToSearch();
+    // 重新启用一个还没检过的音源时也自动补检
+    if (rec.enabled && !rec.health) queueSelftest([rec], { auto: true });
+  });
+  const move = async (id, dir) => {
+    const list = (await repo.list('scripts')).sort((a, b) => (a.order || 0) - (b.order || 0));
+    const i = list.findIndex((s) => s.id === id);
+    const j = i + dir;
+    if (j < 0 || j >= list.length) return;
+    [list[i].order, list[j].order] = [list[j].order ?? j, list[i].order ?? i];
+    await repo.put('scripts', list[i]); await repo.put('scripts', list[j]);
+    renderScripts();
+  };
+  $('#scriptList').querySelectorAll('[data-up]').forEach((b) => b.onclick = () => move(b.dataset.up, -1));
+  $('#scriptList').querySelectorAll('[data-down]').forEach((b) => b.onclick = () => move(b.dataset.down, 1));
+  $('#scriptList').querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => {
+    if (!confirm('删除这个音源脚本？（只删本地副本）')) return;
+    const sb = sandboxes.get(b.dataset.del);
+    if (sb) { sb.destroy(); sandboxes.delete(b.dataset.del); }
+    await repo.hardRemove('scripts', b.dataset.del);
+    renderScripts();
+    await applyHealthToSearch();
+  });
+}
+$('#importFileBtn').onclick = () => $('#scriptFile').click();
+$('#scriptFile').onchange = async (e) => {
+  for (const file of e.target.files) {
+    const code = await file.text();
+    await importScript(code, file.name.replace(/\.js$/i, ''));
+  }
+  e.target.value = '';
+};
+$('#importPasteBtn').onclick = () => { $('#pasteCode').value = ''; $('#pasteModal').style.display = 'flex'; };
+$('#pasteCancel').onclick = () => $('#pasteModal').style.display = 'none';
+$('#pasteOk').onclick = async () => {
+  $('#pasteModal').style.display = 'none';
+  await importScript($('#pasteCode').value, '粘贴导入的音源');
+};
+
+/* ================= 音源自检 =================
+   逐脚本逐平台逐音质试解链 + Range 拉流校验，输出覆盖/最高音质/耗时/失败原因。
+   测试歌：各平台搜索「晴天」第一首（结果缓存）；搜不到则该平台记为无测试歌。 */
+let selftestRunning = false;
+let selftestStop = false;
+let selftestQueue = Promise.resolve();
+const TEST_SONG_CACHE = {}; // platform -> Promise<track|null>，并发自检共用一次搜索
+function getTestTrack(platform) {
+  if (!TEST_SONG_CACHE[platform]) {
+    TEST_SONG_CACHE[platform] = (async () => {
+      if (!searchSDK[platform]) return null;
+      const { list } = await searchSDK[platform]('周杰伦 晴天', 1, 5);
+      return list.length ? trackFromSearch(list[0]) : null;
+    })().catch((e) => { delete TEST_SONG_CACHE[platform]; throw e; });
+  }
+  return TEST_SONG_CACHE[platform];
+}
+async function rangeCheck(url) {
+  const t0 = performance.now();
+  const resp = await proxyFetch(url, { headers: { Range: 'bytes=0-1023' } });
+  const buf = new Uint8Array(await resp.arrayBuffer());
+  const ms = Math.round(performance.now() - t0);
+  const ct = resp.headers.get('content-type') || '';
+  const head = String.fromCharCode(...buf.subarray(0, 4));
+  const isAudio = ct.includes('audio') || ct.includes('octet-stream') || head.startsWith('fLaC') || head.startsWith('ID3') || head.startsWith('OggS') || buf[0] === 0xff;
+  const cr = resp.headers.get('content-range') || '';
+  const total = cr.includes('/') ? parseInt(cr.split('/')[1], 10) : NaN;
+  const size = Number.isFinite(total) ? total
+    : (resp.status === 200 ? parseInt(resp.headers.get('content-length') || '', 10) || 0 : 0);
+  return { ok: (resp.status === 206 || resp.status === 200) && buf.length > 0 && isAudio, status: resp.status, ms, bytes: buf.length, contentType: ct, size };
+}
+$('#selftestStopBtn').onclick = () => { selftestStop = true; };
+$('#selftestBtn').onclick = async () => {
+  const scripts = (await repo.list('scripts')).sort((a, b) => (a.order || 0) - (b.order || 0));
+  if (!scripts.length) return toast('先导入至少一个音源脚本');
+  queueSelftest(scripts, { auto: false });
+};
+/* 自检排队执行：导入自动自检与手动自检共用；连续导入多个音源时攒成一批一起并发检 */
+let pendingAuto = [];
+let autoScheduled = false;
+function queueSelftest(records, opts = {}) {
+  if (opts.auto) {
+    pendingAuto.push(...records);
+    if (!autoScheduled) {
+      autoScheduled = true;
+      selftestQueue = selftestQueue.then(async () => {
+        autoScheduled = false;
+        const batch = [...new Map(pendingAuto.map((r) => [r.id, r])).values()];
+        pendingAuto = [];
+        await runSelftest(batch, { auto: true });
+      }).catch(() => {});
+    }
+    return selftestQueue;
+  }
+  selftestQueue = selftestQueue.then(() => runSelftest(records, opts)).catch(() => {});
+  return selftestQueue;
+}
+/* 把自检结果写回该音源自己的 health（独立判定，互不影响） */
+async function saveScriptHealth(row) {
+  const rec = await repo.get('scripts', row.scriptId);
+  if (!rec) return;
+  const platforms = {};
+  for (const [p, cell] of Object.entries(row.platforms || {})) {
+    platforms[p] = {
+      ok: cell.best ? true : (cell.error ? null : false), // 无测试歌记未判定，不屏蔽
+      best: cell.best || null,
+      testedAt: row.testedAt,
+    };
+  }
+  rec.health = { testedAt: row.testedAt, initError: row.initError || null, platforms };
+  await repo.put('scripts', rec);
+}
+const SELFTEST_CONCURRENCY = 8; // 同时检测的「音源×平台」数；同平台内音质仍从高到低逐档试
+async function runSelftest(scripts, opts = {}) {
+  selftestRunning = true;
+  selftestStop = false;
+  $('#selftestBtn').disabled = true;
+  $('#selftestStopBtn').style.display = '';
+  const report = scripts.map((record) => ({
+    scriptId: record.id, scriptName: record.name, platforms: {}, testedAt: Date.now(),
+  }));
+  try {
+    // 所有音源沙箱并发初始化
+    const sandboxesByRow = await Promise.all(scripts.map((record) => ensureSandbox(record)));
+    const tasks = [];
+    for (let i = 0; i < scripts.length; i++) {
+      const sb = sandboxesByRow[i];
+      const row = report[i];
+      if (!sb.sources) {
+        row.initError = sb.initError || '初始化失败';
+        await saveScriptHealth(row);
+        continue;
+      }
+      for (const [platform, srcInfo] of Object.entries(sb.sources)) {
+        tasks.push({ record: scripts[i], row, sb, platform, srcInfo });
+      }
+    }
+    renderSelftest(report);
+    let done = 0;
+    const progress = () => {
+      $('#selftestProgress').textContent =
+        `并发自检中 ${done}/${tasks.length}（${Math.min(SELFTEST_CONCURRENCY, tasks.length)} 路）…`;
+    };
+    progress();
+    async function testPlatform(task) {
+      const { row, sb, platform, srcInfo } = task;
+      const cell = { qualitys: srcInfo.qualitys || [], best: null, attempts: [] };
+      let track = null;
+      try { track = await getTestTrack(platform); } catch (e) { cell.error = '测试歌搜索失败：' + e.message; }
+      if (!track && !cell.error) cell.error = '无测试歌（该平台搜索不可用）';
+      if (track) {
+        cell.testSong = track.name + ' - ' + track.singer;
+        const qualitys = [...(srcInfo.qualitys || ['128k'])].sort((a, b) => qRank(a) - qRank(b));
+        for (const quality of qualitys) {
+          if (selftestStop) break;
+          const t0 = performance.now();
+          try {
+            const url = await sb.request('musicUrl', platform, { type: quality, musicInfo: track.raw }, 30000);
+            if (typeof url !== 'string' || !/^https?:\/\//.test(url)) throw new Error('返回的不是直链');
+            const check = await rangeCheck(url);
+            const ms = Math.round(performance.now() - t0);
+            cell.attempts.push({ quality, ok: check.ok, ms, detail: check.ok ? `拉流 ${check.status} · ${check.bytes}B` : `拉流异常 ${check.status} ${check.contentType}` });
+            if (check.ok) { cell.best = quality; cell.bestMs = ms; break; }
+          } catch (e) {
+            cell.attempts.push({ quality, ok: false, ms: Math.round(performance.now() - t0), detail: e.message });
+          }
+        }
+      }
+      row.platforms[platform] = cell;
+    }
+    let next = 0;
+    async function worker() {
+      while (next < tasks.length) {
+        if (selftestStop) return;
+        const task = tasks[next++];
+        await testPlatform(task);
+        done++;
+        progress();
+        renderSelftest(report);
+      }
+    }
+    await Promise.all(Array.from(
+      { length: Math.min(SELFTEST_CONCURRENCY, tasks.length) }, () => worker()));
+    // 中途停止的半截结果不写 health，避免把没检完的平台误判为失效
+    if (!selftestStop) {
+      for (let i = 0; i < scripts.length; i++) {
+        const sb = sandboxesByRow[i];
+        if (sb.sources && Object.keys(report[i].platforms).length === Object.keys(sb.sources).length) {
+          await saveScriptHealth(report[i]);
+        }
+      }
+    }
+  } finally {
+    selftestRunning = false;
+    $('#selftestBtn').disabled = false;
+    $('#selftestStopBtn').style.display = 'none';
+    $('#selftestProgress').textContent = (selftestStop ? '已停止 ' : '检测完成 ') + new Date().toLocaleTimeString();
+    // 报告按音源合并保存：自动自检单个音源不冲掉其他音源的上次结果
+    const existing = await repo.get('selftest', 'latest');
+    const byId = new Map(((existing && existing.report) || []).map((r) => [r.scriptId, r]));
+    for (const row of report) byId.set(row.scriptId, row);
+    const alive = new Set((await repo.list('scripts')).map((s) => s.id));
+    const merged = [...byId.values()].filter((r) => alive.has(r.scriptId));
+    renderSelftest(merged);
+    await repo.put('selftest', { id: 'latest', report: merged, testedAt: Date.now() });
+    renderScripts();
+    await applyHealthToSearch();
+    if (opts.auto && !selftestStop) {
+      const blocked = [...blockedPlatforms()].map((p) => PLATFORMS[p]);
+      toast(blocked.length
+        ? `自动自检完成，已屏蔽失效接口：${blocked.join('、')}`
+        : '自动自检完成，接口均可用', 4500);
+    }
+  }
+}
+function renderSelftest(report) {
+  if (!report || !report.length) { $('#selftestResult').innerHTML = ''; return; }
+  const scored = report.map((row) => {
+    const cells = Object.values(row.platforms || {});
+    const covered = cells.filter((c) => c.best).length;
+    const bestRank = cells.reduce((min, c) => c.best ? Math.min(min, qRank(c.best)) : min, 99);
+    return { row, covered, bestRank };
+  }).sort((a, b) => b.covered - a.covered || a.bestRank - b.bestRank);
+  $('#selftestResult').innerHTML = scored.map(({ row, covered }, rank) => {
+    if (row.initError) return `<div class="card"><h3>${esc(row.scriptName)}</h3><p class="bad">初始化失败：${esc(row.initError)}</p></div>`;
+    const rows = Object.entries(row.platforms).map(([p, cell]) => {
+      const best = cell.best
+        ? `<span class="ok">${esc(QUALITY_LABEL[cell.best] || cell.best)}</span> <span class="muted">${cell.bestMs}ms</span>`
+        : '<span class="bad">不可用</span>';
+      const detail = cell.error ? esc(cell.error)
+        : cell.attempts.map((a) => `${esc(QUALITY_LABEL[a.quality] || a.quality)}:${a.ok ? '<span class="ok">✓</span>' : '<span class="bad">✗</span>'} <span class="muted">${esc(a.detail)}</span>`).join('<br>');
+      return `<tr><td>${esc(PLATFORMS[p] || p)}</td><td>${best}</td><td>${detail}</td></tr>`;
+    }).join('');
+    return `<div class="card">
+      <h3>${rank === 0 && covered > 0 ? '★ ' : ''}${esc(row.scriptName)} <span class="muted">覆盖 ${covered}/${Object.keys(row.platforms).length} 平台</span></h3>
+      <table><tr><th>平台</th><th>最高可用音质</th><th>逐档结果</th></tr>${rows}</table>
+    </div>`;
+  }).join('');
+}
+
+/* ================= 备份导出/导入（不含脚本） ================= */
+$('#exportBtn').onclick = async () => {
+  const data = {
+    app: 'music-library', schema_version: SCHEMA_VERSION, exported_at: new Date().toISOString(),
+    favorites: await repo.list('favorites'),
+    playlists: await repo.list('playlists'),
+    history: await repo.list('history'),
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'music-library-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast('备份已导出（不含音源脚本）');
+};
+$('#importBtn').onclick = () => $('#backupFile').click();
+$('#backupFile').onchange = async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (data.app !== 'music-library') throw new Error('不是本应用的备份文件');
+    let count = 0;
+    for (const store of ['favorites', 'playlists', 'history']) {
+      for (const rec of data[store] || []) {
+        if (rec && rec.id) { await repo.put(store, rec); count++; }
+      }
+    }
+    toast(`导入完成，共 ${count} 条记录`);
+    renderFavorites(); renderPlaylists(); renderHistory();
+  } catch (err) { toast('导入失败：' + err.message, 5000); }
+};
+
+/* ================= 登录与导航 ================= */
+function showLogin() { $('#loginMask').style.display = 'flex'; }
+function hideLogin() { $('#loginMask').style.display = 'none'; }
+async function doLogin() {
+  const password = $('#loginPwd').value;
+  if (!password) return;
+  $('#loginBtn').disabled = true;
+  try {
+    const resp = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }) });
+    const data = await resp.json();
+    if (data.ok) { $('#loginPwd').value = ''; $('#loginErr').textContent = ''; hideLogin(); initApp(); }
+    else $('#loginErr').textContent = data.error || '登录失败';
+  } catch { $('#loginErr').textContent = '网络错误，请重试'; }
+  $('#loginBtn').disabled = false;
+}
+$('#loginBtn').onclick = doLogin;
+$('#loginPwd').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
+$('#logoutBtn').onclick = async () => {
+  await fetch('/api/logout', { method: 'POST' });
+  showLogin();
+};
+$('#mainNav').querySelectorAll('button').forEach((b) => b.onclick = () => {
+  $$('#mainNav button').forEach((x) => x.classList.toggle('active', x === b));
+  for (const view of ['search', 'favorites', 'playlists', 'history', 'scripts', 'selftest', 'settings']) {
+    $('#view-' + view).style.display = view === b.dataset.view ? '' : 'none';
+  }
+  if (b.dataset.view === 'favorites') renderFavorites();
+  if (b.dataset.view === 'playlists') renderPlaylists();
+  if (b.dataset.view === 'history') renderHistory();
+  if (b.dataset.view === 'scripts') renderScripts();
+});
+
+let appInited = false;
+async function initApp() {
+  await refreshHealthCache();
+  renderPlatTabs();
+  renderFavorites(); renderPlaylists(); renderHistory();
+  const scripts = (await repo.list('scripts')).filter((s) => s.enabled);
+  for (const s of scripts) ensureSandbox(s).then(() => renderScripts());
+  renderScripts();
+  // 此前已导入但还没有健康记录的音源，打开页面就自动补检，不用手动点
+  const untested = scripts.filter((s) => !s.health);
+  if (untested.length) queueSelftest(untested, { auto: true });
+  const last = await repo.get('selftest', 'latest');
+  if (last && last.report) renderSelftest(last.report);
+  appInited = true;
+}
+(async () => {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  try {
+    const resp = await fetch('/api/me');
+    if (resp.ok) initApp(); else showLogin();
+  } catch { showLogin(); }
+})();
+</script>
+</body>
+</html>

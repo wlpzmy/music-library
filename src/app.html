@@ -2225,9 +2225,15 @@ $('#exportAggregateBtn').onclick = async () => {
     const resp = await fetch('/api/lx-aggregate-engine.js');
     if (!resp.ok) throw new Error('引擎模板获取失败 ' + resp.status);
     const engine = await resp.text();
-    const payload = JSON.stringify(scripts.map((s) => ({ name: s.name, code: s.code })));
-    if (!engine.includes('/*__SUB_SCRIPTS__*/ []')) throw new Error('引擎模板占位符缺失');
-    const out = engine.replace('/*__SUB_SCRIPTS__*/ []', payload);
+    if (!engine.includes('/*__SUB_SCRIPTS_INLINE__*/')) throw new Error('引擎模板占位符缺失');
+    // 洛雪环境禁 eval/Function，子脚本必须静态内嵌为代码块，不能以字符串运行时加载
+    const inlineBlocks = scripts.map((s) => {
+      const code = String(s.code).replace(/globalThis\.lx/g, '__lx_shim__');
+      const declareLx = /(?:const|let|var)\s+lx\b/.test(code) ? '' : 'const lx = __lx_shim__;\n';
+      return ';(function (__lx_shim__) { try {\n' + declareLx + code +
+        '\n} catch (e) { __lx_shim__.__initError(e); } })(registerSub(' + JSON.stringify(s.name) + '));';
+    }).join('\n');
+    const out = engine.replace('/*__SUB_SCRIPTS_INLINE__*/', inlineBlocks);
     const blobUrl = URL.createObjectURL(new Blob([out], { type: 'text/javascript;charset=utf-8' }));
     const a = document.createElement('a');
     a.href = blobUrl;

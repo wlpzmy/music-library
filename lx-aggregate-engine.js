@@ -5,16 +5,14 @@
  * @author wlpzmy
  * @homepage https://github.com/wlpzmy/music-library
  */
-'use strict';
 
 /* ===== 配置 =====
    ALWAYS_BEST=true：播放和下载都挑全平台全接口最高音质（费流量但音质最好）；
    改成 false：只在洛雪请求的音质档内挑最好的（下载时在洛雪里选高音质档即可）。 */
 const ALWAYS_BEST = true;
 
-/* 子脚本由 Music Library 网站导出时嵌入；手动使用模板时把你的音源脚本填进数组：
-   { name: '脚本名', code: `脚本全文` } */
-const SUB_SCRIPTS = /*__SUB_SCRIPTS__*/ [];
+/* 子脚本由 Music Library 网站导出时静态内嵌为代码块（洛雪环境禁 eval/Function，
+   不能运行时加载字符串代码）。手动使用模板时照导出格式把脚本全文包进 IIFE。 */
 
 const { EVENT_NAMES, on, send, request, utils } = globalThis.lx;
 const QUALITY_ORDER = ['master', 'atmos_plus', 'atmos', 'hires', 'flac24bit', 'flac', '320k', '192k', '128k'];
@@ -328,25 +326,26 @@ if (best) candidates.set(p, best);
 return candidates;
 }
 
-/* ===== 子脚本加载：每个子脚本一个 lx 垫片，捕获其 handler 与 inited ===== */
+/* ===== 子脚本注册：每个子脚本一个 lx 垫片，捕获其 handler 与 inited ===== */
 const subScripts = [];
-function loadSubScripts() {
-for (const sub of SUB_SCRIPTS) {
-const entry = { name: sub.name || '未命名音源', handler: null, sources: null, initError: null};
-const shim = Object.assign({}, globalThis.lx, {
-on(eventName, handler) { if (eventName === EVENT_NAMES.request) entry.handler = handler;},
-send(eventName, data) {
-if (eventName === EVENT_NAMES.inited) entry.sources = (data && data.sources) || {};
-},
-});
-try {
-const realLx = globalThis.lx; globalThis.lx = shim; try { (function (lx) { eval(sub.code); })(shim); } finally { globalThis.lx = realLx; }
-} catch (e) {
-entry.initError = String(e && e.message || e);
+function registerSub(name) {
+  const entry = { name: name || '未命名音源', handler: null, sources: null, initError: null, _initResolve: null, initPromise: null };
+  entry.initPromise = new Promise((resolve) => { entry._initResolve = resolve; });
+  const shim = Object.assign({}, globalThis.lx, {
+    on(eventName, handler) { if (eventName === EVENT_NAMES.request) entry.handler = handler; return Promise.resolve(); },
+    send(eventName, data) {
+      if (eventName === EVENT_NAMES.inited) {
+        entry.sources = (data && data.sources) || {};
+        entry._initResolve();
+      }
+      return Promise.resolve();
+    },
+    __initError(e) { entry.initError = String(e && e.message || e); entry._initResolve(); },
+  });
+  subScripts.push(entry);
+  return shim;
 }
-subScripts.push(entry);
-}
-}
+/*__SUB_SCRIPTS_INLINE__*/
 function callSub(entry, source, action, info, timeoutMs) {
 return new Promise((resolve, reject) => {
 if (!entry.handler) return reject(new Error(entry.name + ' 未就绪'));
@@ -396,6 +395,7 @@ tasks.push({ entry, platform, cand, qualitys});
 }
 if (!tasks.length) throw new Error('聚合音源：没有可用的子脚本接口');
 const results = [];
+  const unvalidated = [];
 // probe 返回因超时没测出结果的档位下标数组，供定向补测；明确失败不补
 async function probe(task, tierIdxs, totalMs, perTierMs, rangeMs) {
 const deadline = Date.now() + totalMs;
@@ -464,33 +464,40 @@ throw new Error('聚合音源 ' + action + ' 失败。' + errors.slice(0, 3).joi
 }
 
 /* ===== 初始化：汇总子脚本平台/音质，注册聚合 handler ===== */
-loadSubScripts();
-const aggregatedSources = {};
-for (const entry of subScripts) {
-if (!entry.sources) continue;
-for (const platform of PLATFORMS) {
-const srcInfo = entry.sources[platform];
-if (!srcInfo) continue;
-if (!aggregatedSources[platform]) {
-aggregatedSources[platform] = { name: platform, type: 'music', actions: [], qualitys: []};
+async function initAggregate() {
+  // 子脚本可能异步初始化（先请求配置再 send inited），等齐或最多等 3 秒
+  await Promise.race([
+    Promise.all(subScripts.map((e) => e.initPromise)),
+    new Promise((resolve) => setTimeout(resolve, 3000)),
+  ]);
+  const aggregatedSources = {};
+  for (const entry of subScripts) {
+    if (!entry.sources) continue;
+    for (const platform of PLATFORMS) {
+      const srcInfo = entry.sources[platform];
+      if (!srcInfo) continue;
+      if (!aggregatedSources[platform]) {
+        aggregatedSources[platform] = { name: platform, type: 'music', actions: [], qualitys: [] };
+      }
+      for (const a of srcInfo.actions || ['musicUrl']) {
+        if (!aggregatedSources[platform].actions.includes(a)) aggregatedSources[platform].actions.push(a);
+      }
+      for (const q of srcInfo.qualitys || ['128k']) {
+        if (!aggregatedSources[platform].qualitys.includes(q)) aggregatedSources[platform].qualitys.push(q);
+      }
+    }
+  }
+  for (const platform of Object.keys(aggregatedSources)) {
+    aggregatedSources[platform].qualitys.sort((a, b) => qRank(a) - qRank(b));
+  }
+  on(EVENT_NAMES.request, ({ source, action, info }) => {
+    if (action === 'musicUrl') return resolveBestUrl(source, info && info.type, info && info.musicInfo);
+    return delegateAction(source, action, info);
+  });
+  send(EVENT_NAMES.inited, {
+    status: true,
+    openDevTools: false,
+    sources: aggregatedSources,
+  });
 }
-for (const a of srcInfo.actions || ['musicUrl']) {
-if (!aggregatedSources[platform].actions.includes(a)) aggregatedSources[platform].actions.push(a);
-}
-for (const q of srcInfo.qualitys || ['128k']) {
-if (!aggregatedSources[platform].qualitys.includes(q)) aggregatedSources[platform].qualitys.push(q);
-}
-}
-}
-for (const platform of Object.keys(aggregatedSources)) {
-aggregatedSources[platform].qualitys.sort((a, b) => qRank(a) - qRank(b));
-}
-on(EVENT_NAMES.request, ({ source, action, info}) => {
-if (action === 'musicUrl') return resolveBestUrl(source, info && info.type, info && info.musicInfo);
-return delegateAction(source, action, info);
-});
-send(EVENT_NAMES.inited, {
-status: true,
-openDevTools: false,
-sources: aggregatedSources,
-});
+initAggregate();

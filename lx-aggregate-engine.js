@@ -42,6 +42,7 @@ const UA_DESKTOP = 'Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHT
 function fmtTime(sec) { sec = Math.max(0, Math.floor(sec || 0)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
 function decodeName(s) { try { return decodeURIComponent(String(s == null ? '' : s)); } catch { return String(s == null ? '' : s); } }
 function md5(str) { return utils.crypto.md5(String(str)); }
+function sizeFormate(bytes) { if (!bytes) return ''; const mb = bytes/1048576; return mb >= 1 ? mb.toFixed(2)+'MB' : (bytes/1024).toFixed(0)+'KB'; }
 
 /* 纯 JS SHA-1（QQ 搜索签名用，洛雪环境无内置 sha1） */
 function sha1Hex(ascii) {
@@ -201,7 +202,7 @@ const searchSDK = {
     const sign = await zzcSign(JSON.stringify(requestData));
     const { body } = await proxyJSON(`https://u.y.qq.com/cgi-bin/musics.fcg?sign=${sign}`, {
       method: 'POST', headers: { 'User-Agent': 'QQMusic 14090508(android 12)', 'Content-Type': 'application/json' },
-      body: JSON.stringify(requestData),
+      body: requestData,
     });
     const req = body && body['music.search.SearchCgiService'];
     if (!body || body.code != 0 || !req || req.code != 0) throw new Error('QQ音乐搜索失败 code=' + (body && body.code));
@@ -409,6 +410,7 @@ try {
 const url = await callSub(task.entry, task.platform, 'musicUrl',
 { type: quality, musicInfo: task.cand}, Math.min(perTierMs, remain));
 if (typeof url!== 'string' ||!/^https?:\/\//.test(url)) continue;
+unvalidated.push({ url, quality, size: 0, ms: 99999, platform: task.platform, scriptName: task.entry.name });
 const check = await rangeCheck(url, rangeMs);
 if (check.ok) {
 results.push({ url, quality, size: check.size || 0, ms: check.ms, platform: task.platform, scriptName: task.entry.name});
@@ -443,7 +445,13 @@ tierIdxs: item.tierIdxs.filter((i) => qRank(item.task.qualitys[i]) < bestRank),
 }))
 .filter((item) => item.tierIdxs.length);
 if (recheck.length) await runRound(recheck, 45000, 20000, 15000);
-if (!results.length) throw new Error('聚合音源：全平台全接口都没解出可用直链');
+if (!results.length) {
+if (unvalidated.length) {
+unvalidated.sort((a, b) => qRank(a.quality) - qRank(b.quality));
+return unvalidated[0].url;
+}
+throw new Error('聚合音源：全平台全接口都没解出可用直链');
+}
 results.sort((a, b) => qRank(a.quality) - qRank(b.quality) || b.size - a.size || a.ms - b.ms);
 return results[0].url;
 }

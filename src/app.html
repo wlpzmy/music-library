@@ -40,7 +40,12 @@ main{max-width:980px;margin:0 auto;padding:14px}
 .badge{display:inline-block;font-size:11px;padding:1px 6px;border:1px solid var(--border);border-radius:4px;color:var(--muted);margin-right:4px;vertical-align:1px}
 .badge.plat{color:var(--accent2);border-color:var(--accent2)}
 .badge.hi{color:var(--accent);border-color:var(--accent)}
-.song .acts{display:flex;gap:5px;flex:none}
+.song .acts{display:flex;gap:4px;flex:none}
+.song .acts button.icon{width:34px;height:34px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:var(--muted)}
+.song .acts button.icon:hover{color:var(--accent);border-color:var(--accent)}
+.song .acts button.icon svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.song .acts button.icon .fill{fill:currentColor;stroke:none}
+.song .acts button.icon:disabled{opacity:.55}
 .empty{color:var(--muted);text-align:center;padding:44px 10px;line-height:1.8}
 .card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:12px}
 .card h3{font-size:15px;margin-bottom:8px}
@@ -84,7 +89,7 @@ th{color:var(--muted);font-weight:500}
 .switch span:before{content:"";position:absolute;width:18px;height:18px;left:2px;top:2px;background:var(--muted);border-radius:50%;transition:.2s}
 .switch input:checked+span{background:var(--accent);border-color:var(--accent)}
 .switch input:checked+span:before{transform:translateX(20px);background:#16181d}
-@media(max-width:640px){#vol{display:none}.song .acts button{padding:3px 7px}header h1{font-size:16px}}
+@media(max-width:640px){#vol{display:none}.song .acts button.icon{width:32px;height:32px}header h1{font-size:16px}}
 </style>
 </head>
 <body>
@@ -142,6 +147,7 @@ th{color:var(--muted);font-weight:500}
       <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
         <button id="importFileBtn" class="primary">选择 .js 文件导入</button>
         <button id="importPasteBtn">粘贴代码导入</button>
+        <button id="importLinkBtn">链接导入</button>
         <button id="exportAggregateBtn">导出洛雪聚合脚本</button>
         <input type="file" id="scriptFile" accept=".js,text/javascript" multiple style="display:none">
       </div>
@@ -1369,7 +1375,7 @@ async function downloadTrack(track, btn) {
   const scripts = (await repo.list('scripts')).filter((s) => s.enabled).sort((a, b) => (a.order || 0) - (b.order || 0));
   if (!scripts.length) return toast('还没有启用任何音源脚本，请先到「音源」页导入', 4500);
   downloading = true;
-  const oldText = btn ? btn.textContent : '';
+  const oldHTML = btn ? btn.innerHTML : '';
   if (btn) { btn.disabled = true; btn.textContent = '检测中…'; }
   try {
     toast(`全平台全接口并发检测「${track.name}」最高音质…`, 6000);
@@ -1518,7 +1524,7 @@ async function downloadTrack(track, btn) {
     toast('下载失败：' + e.message, 6000);
   } finally {
     downloading = false;
-    if (btn) { btn.disabled = false; btn.textContent = oldText || '下载'; }
+    if (btn) { btn.disabled = false; btn.innerHTML = oldHTML || '下载'; }
   }
 }
 $('#btnDownload').onclick = () => {
@@ -1736,10 +1742,10 @@ function songRow(track, queue, index, extraActs = '') {
       <div class="sub"><span class="badge plat">${esc(PLATFORMS[track.platform] || track.platform)}</span>${q ? `<span class="badge hi">${esc(QUALITY_LABEL[q] || q)}</span>` : ''}${esc(track.singer)}${track.albumName ? ' · ' + esc(track.albumName) : ''}${track.interval ? ' · ' + esc(track.interval) : ''}</div>
     </div>
     <div class="acts">
-      <button class="small act-play" data-i="${index}">播放</button>
-      <button class="small act-fav" data-i="${index}">收藏</button>
-      <button class="small act-add" data-i="${index}">歌单</button>
-      <button class="small act-download" data-i="${index}">下载</button>
+      <button class="small icon act-play" data-i="${index}" title="播放" aria-label="播放"><svg viewBox="0 0 24 24"><path class="fill" d="M8 5.5v13l11-6.5z"/></svg></button>
+      <button class="small icon act-fav" data-i="${index}" title="收藏" aria-label="收藏"><svg viewBox="0 0 24 24"><path d="M12 20.5C7 16.5 3.5 13.2 3.5 9.3 3.5 6.4 5.7 4.5 8.2 4.5c1.5 0 3 .8 3.8 2 .8-1.2 2.3-2 3.8-2 2.5 0 4.7 1.9 4.7 4.8 0 3.9-3.5 7.2-8.5 11.2z"/></svg></button>
+      <button class="small icon act-add" data-i="${index}" title="加入歌单" aria-label="加入歌单"><svg viewBox="0 0 24 24"><path d="M4 6h12M4 11h12M4 16h7"/><path d="M17.5 14v7M14 17.5h7"/></svg></button>
+      <button class="small icon act-download" data-i="${index}" title="下载最高音质" aria-label="下载最高音质"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5"/><path d="M5 20h14"/></svg></button>
       ${extraActs}
     </div>
   </div>`;
@@ -1804,7 +1810,7 @@ async function renderPlaylistDetail(id) {
   if (!p) return;
   const tracks = p.tracks || [];
   $('#playlistDetail').innerHTML = `<div class="card"><h3>${esc(p.name)}</h3>` +
-    (tracks.length ? tracks.map((t, i) => songRow(t, tracks, i, `<button class="small act-remove" data-i="${i}">移除</button>`)).join('') : '<div class="empty">歌单是空的</div>') + '</div>';
+    (tracks.length ? tracks.map((t, i) => songRow(t, tracks, i, `<button class="small icon act-remove" data-i="${i}" title="移除" aria-label="移除"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M8 7l1 13h6l1-13"/></svg></button>`)).join('') : '<div class="empty">歌单是空的</div>') + '</div>';
   bindSongActs($('#playlistDetail'), tracks);
   $('#playlistDetail').querySelectorAll('.act-remove').forEach((b) => b.onclick = async () => {
     p.tracks.splice(+b.dataset.i, 1);
@@ -2003,6 +2009,27 @@ $('#scriptFile').onchange = async (e) => {
   e.target.value = '';
 };
 $('#importPasteBtn').onclick = () => { $('#pasteCode').value = ''; $('#pasteModal').style.display = 'flex'; };
+$('#importLinkBtn').onclick = async () => {
+  const url = (prompt('粘贴音源脚本链接（.js 直链）：') || '').trim();
+  if (!url) return;
+  if (!/^https?:\/\//i.test(url)) return toast('链接要以 http:// 或 https:// 开头', 4500);
+  toast('正在拉取音源脚本…');
+  try {
+    const resp = await proxyFetch(url);
+    const code = await resp.text();
+    if (!resp.ok) throw new Error('拉取失败 HTTP ' + resp.status);
+    if (!code || code.length < 50) throw new Error('拉到的内容太短，不像音源脚本');
+    if (!/EVENT_NAMES|globalThis\.lx|\blx\./.test(code)) throw new Error('内容里没有洛雪音源特征（lx 接口），请确认链接是 .js 脚本直链');
+    let fallback = '链接导入的音源';
+    try {
+      const name = decodeURIComponent(new URL(url).pathname.split('/').pop() || '');
+      if (name) fallback = name.replace(/\.js$/i, '');
+    } catch {}
+    await importScript(code, fallback);
+  } catch (e) {
+    toast('链接导入失败：' + e.message, 6000);
+  }
+};
 $('#pasteCancel').onclick = () => $('#pasteModal').style.display = 'none';
 $('#pasteOk').onclick = async () => {
   $('#pasteModal').style.display = 'none';

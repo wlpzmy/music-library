@@ -33,7 +33,9 @@ main{max-width:980px;margin:0 auto;padding:14px}
 .song{display:flex;gap:12px;align-items:center;padding:9px 10px;border-radius:10px}
 .song:hover{background:var(--panel)}
 .song.playing{background:var(--panel2)}
-.song img{width:46px;height:46px;border-radius:8px;object-fit:cover;background:var(--panel2);flex:none}
+.song .cover{position:relative;flex:none;width:46px;height:46px}
+.song img{width:46px;height:46px;border-radius:8px;object-fit:cover;background:var(--panel2);display:block}
+.song .qbadge{position:absolute;right:2px;bottom:2px;background:rgba(0,0,0,.68);color:#ffd166;font-size:10px;font-weight:600;line-height:1;padding:2px 4px;border-radius:4px;letter-spacing:.2px;pointer-events:none}
 .song .meta{flex:1;min-width:0}
 .song .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .song .sub{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
@@ -251,6 +253,34 @@ function toast(msg, ms = 3200) {
 const PLATFORMS = { kw:'酷我', kg:'酷狗', wy:'网易云', tx:'QQ音乐', mg:'咪咕', qs:'汽水' };
 const QUALITY_ORDER = ['master','atmos_plus','atmos','hires','flac24bit','flac','320k','192k','128k'];
 const QUALITY_LABEL = { master:'母带', atmos_plus:'全景声+', atmos:'全景声', hires:'Hi-Res', flac24bit:'24bit无损', flac:'无损', '320k':'320k', '192k':'192k', '128k':'128k' };
+const QUALITY_BADGE = { master:'Master', atmos_plus:'Atmos+', atmos:'Atmos', hires:'Hi-Res', flac24bit:'SQ·24bit', flac:'SQ', '320k':'320K', '192k':'192K', '128k':'128K' };
+/* 全音源全接口最高音质能力（按平台）：启用音源声明 qualitys 的并集最高档，
+   自检判定失效的接口不计。歌曲角标取它与歌曲声明音质的交集。 */
+let qualityCap = {};
+async function refreshQualityCap() {
+  const scripts = (await repo.list('scripts')).filter((s) => s.enabled);
+  const cap = {};
+  await Promise.all(scripts.map(async (record) => {
+    try {
+      const sb = await ensureSandbox(record);
+      if (!sb.sources) return;
+      for (const [platform, srcInfo] of Object.entries(sb.sources)) {
+        const cell = record.health && record.health.platforms && record.health.platforms[platform];
+        if (cell && cell.ok === false) continue;
+        for (const q of srcInfo.qualitys || []) {
+          if (!cap[platform] || qRank(q) < qRank(cap[platform])) cap[platform] = q;
+        }
+      }
+    } catch {}
+  }));
+  qualityCap = cap;
+}
+function bestQualityBadge(track) {
+  const trackMax = (track.types || []).slice().sort((a, b) => qRank(a) - qRank(b))[0];
+  const cap = qualityCap[track.platform];
+  if (trackMax && cap) return qRank(trackMax) >= qRank(cap) ? trackMax : cap;
+  return trackMax || cap || null;
+}
 const qRank = (q) => { const i = QUALITY_ORDER.indexOf(q); return i < 0 ? 99 : i; };
 function fmtTime(sec) { sec = Math.max(0, Math.floor(sec || 0)); return Math.floor(sec/60) + ':' + String(sec%60).padStart(2,'0'); }
 function decodeName(s) { try { return decodeURIComponent(String(s ?? '')); } catch { return String(s ?? ''); } }
@@ -1734,12 +1764,12 @@ async function addHistory(track) {
 /* ================= 列表渲染 ================= */
 let currentSearch = { platform: 'all', keyword: '', results: {} };
 function songRow(track, queue, index, extraActs = '') {
-  const q = (track.types || []).slice().sort((a, b) => qRank(a) - qRank(b))[0];
+  const q = bestQualityBadge(track);
   return `<div class="song" data-key="${esc(trackKey(track))}">
-    <img src="${esc(track.img || '')}" loading="lazy" onerror="this.style.visibility='hidden'">
+    <div class="cover"><img src="${esc(track.img || '')}" loading="lazy" onerror="this.style.visibility='hidden'">${q ? `<span class="qbadge" title="全音源全接口最高音质（实际以解链为准）">${esc(QUALITY_BADGE[q] || q)}</span>` : ''}</div>
     <div class="meta">
       <div class="name">${esc(track.name)}</div>
-      <div class="sub"><span class="badge plat">${esc(PLATFORMS[track.platform] || track.platform)}</span>${q ? `<span class="badge hi">${esc(QUALITY_LABEL[q] || q)}</span>` : ''}${esc(track.singer)}${track.albumName ? ' · ' + esc(track.albumName) : ''}${track.interval ? ' · ' + esc(track.interval) : ''}</div>
+      <div class="sub"><span class="badge plat">${esc(PLATFORMS[track.platform] || track.platform)}</span>${esc(track.singer)}${track.albumName ? ' · ' + esc(track.albumName) : ''}${track.interval ? ' · ' + esc(track.interval) : ''}</div>
     </div>
     <div class="acts">
       <button class="small icon act-play" data-i="${index}" title="播放" aria-label="播放"><svg viewBox="0 0 24 24"><path class="fill" d="M8 5.5v13l11-6.5z"/></svg></button>
@@ -1886,7 +1916,7 @@ async function doSearch() {
   const keyword = $('#searchInput').value.trim();
   if (!keyword) return;
   currentSearch.keyword = keyword;
-  await refreshHealthCache();
+  await Promise.all([refreshHealthCache(), refreshQualityCap()]);
   const blocked = blockedPlatforms();
   const plats = (currentSearch.platform === 'all' ? SEARCH_PLATFORMS : [currentSearch.platform])
     .filter((p) => !blocked.has(p));

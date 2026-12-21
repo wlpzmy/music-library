@@ -1,0 +1,13 @@
+Music Library
+Copyright 2026 wlpzmy
+
+This product includes software developed by third parties:
+
+- Five-platform music search (Kuwo / Kugou / NetEase / QQ Music / Migu)
+  ported from LX Music X (lx-lxwalnut-music-mobile)
+  https://github.com/WalnutBai/lx-lxwalnut-music-mobile
+  Licensed under the Apache License, Version 2.0.
+
+Music Library is an empty-shell player: it bundles no music sources and no
+music content. Source scripts are imported by the user and stored only in
+the user's browser.
